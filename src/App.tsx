@@ -19,6 +19,9 @@ import {
   Stack,
   Center,
   Paper,
+  Tabs,
+  Select,
+  NumberInput,
   useMantineColorScheme,
   Flex,
 } from '@mantine/core'
@@ -41,7 +44,7 @@ import {
 } from 'lucide-react'
 
 import { dbService, CacheMetadata } from './services/BrowserDbService'
-import { ehrService } from './services/EhrService'
+import { ehrService, EhrSettings } from './services/EhrService'
 
 export default function App() {
   const { colorScheme, toggleColorScheme } = useMantineColorScheme()
@@ -60,6 +63,17 @@ export default function App() {
 
   const [showSettings, setShowSettings] = useState(false)
   const [cachedList, setCachedList] = useState<CacheMetadata[]>([])
+  const [ehrSettings, setEhrSettings] = useState<EhrSettings>(() => ehrService.getSettings())
+
+  const handleSaveEhrSettings = (updated: Partial<EhrSettings>) => {
+    ehrService.saveSettings(updated)
+    setEhrSettings(ehrService.getSettings())
+    notifications.show({
+      title: 'Settings Saved',
+      message: 'EHR Connection properties updated successfully.',
+      color: 'green',
+    })
+  }
 
   const loadCacheMetadata = useCallback(async () => {
     try {
@@ -599,39 +613,95 @@ export default function App() {
         size="md"
         centered
       >
-        <Stack gap="md">
-          <Box>
-            <Group justify="space-between" mb="xs">
-              <Box>
-                <Text size="xs" fw={700}>GZIP DATABASE CACHE</Text>
-                <Text size="xxs" c="dimmed">Compressed databases size: {formatBytes(totalCacheBytes)}</Text>
-              </Box>
-              <Button size="xs" variant="light" color="red" leftSection={<Trash2 size={11} />} onClick={handleClearDbCache}>
-                Clear Cache
-              </Button>
-            </Group>
+        <Tabs defaultValue="connection">
+          <Tabs.List mb="md">
+            <Tabs.Tab value="connection" leftSection={<Settings size={12} />}>
+              EHR Connection
+            </Tabs.Tab>
+            <Tabs.Tab value="cache" leftSection={<Database size={12} />}>
+              Database Cache
+            </Tabs.Tab>
+          </Tabs.List>
 
-            <ScrollArea h={180} bd="1px solid var(--mantine-color-border)" style={{ borderRadius: 'var(--mantine-radius-md)' }} p={6}>
+          <Tabs.Panel value="connection">
+            <Stack gap="sm">
+              <TextInput
+                label="Host URL"
+                description="The primary API host address of the Lifetrenz EHR instance"
+                placeholder="https://me-alpha.pulsehealthtech.com"
+                value={ehrSettings.hostUrl}
+                onChange={(e) => handleSaveEhrSettings({ hostUrl: e.target.value })}
+                size="xs"
+              />
+              
+              <Select
+                label="Clinic Branch Location"
+                description="Configure the default active branch clinic site ID"
+                value={String(ehrSettings.siteId)}
+                onChange={(val) => handleSaveEhrSettings({ siteId: val ? Number(val) : 11 })}
+                data={[
+                  { value: '11', label: 'BJ Branch (Site 11)' },
+                  { value: '10', label: 'MK Branch (Site 10)' },
+                ]}
+                size="xs"
+              />
+
+              <Group grow gap="xs">
+                <NumberInput
+                  label="Customer ID"
+                  description="Reference code for tenant profile"
+                  value={ehrSettings.customerId}
+                  onChange={(val) => handleSaveEhrSettings({ customerId: Number(val) || 4 })}
+                  size="xs"
+                  min={1}
+                />
+                
+                <NumberInput
+                  label="User ID"
+                  description="Query actions auditor identifier (0 = guest)"
+                  value={ehrSettings.userId}
+                  onChange={(val) => handleSaveEhrSettings({ userId: Number(val) ?? 0 })}
+                  size="xs"
+                  min={0}
+                />
+              </Group>
+            </Stack>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="cache">
+            <Stack gap="md">
+              <Group justify="space-between" align="center">
+                <Box>
+                  <Text size="xs" fw={700}>GZIP DATABASE CACHE</Text>
+                  <Text size="xxs" c="dimmed">Compressed databases size: {formatBytes(totalCacheBytes)}</Text>
+                </Box>
+                <Button size="xs" variant="light" color="red" leftSection={<Trash2 size={11} />} onClick={handleClearDbCache}>
+                  Clear Cache
+                </Button>
+              </Group>
+
+              <ScrollArea h={180} bd="1px solid var(--mantine-color-border)" style={{ borderRadius: 'var(--mantine-radius-md)' }} p={6}>
                 {cachedList.length === 0 ? (
                   <Text size="xxs" c="dimmed" ta="center" py="xs">Database empty.</Text>
                 ) : (
                   <Stack gap="xs">
                     {cachedList.map((c) => (
                       <Group key={c.encounterNo} justify="space-between" p={4} style={{ borderBottom: '1px solid var(--mantine-color-border)' }}>
-                      <Box>
-                        <Text size="xxs" fw={700}>{c.encounterNo}</Text>
-                        <Text size="xxs" c="dimmed">{c.patientName} | {formatBytes(c.sizeBytes)}</Text>
-                      </Box>
-                      <ActionIcon size="xs" variant="subtle" color="red" onClick={() => handleRemoveCacheItem(c.encounterNo)}>
-                        <Trash2 size={11} />
-                      </ActionIcon>
-                    </Group>
-                  ))}
-                </Stack>
-              )}
-            </ScrollArea>
-          </Box>
-        </Stack>
+                        <Box>
+                          <Text size="xxs" fw={700}>{c.encounterNo}</Text>
+                          <Text size="xxs" c="dimmed">{c.patientName} | {formatBytes(c.sizeBytes)}</Text>
+                        </Box>
+                        <ActionIcon size="xs" variant="subtle" color="red" onClick={() => handleRemoveCacheItem(c.encounterNo)}>
+                          <Trash2 size={11} />
+                        </ActionIcon>
+                      </Group>
+                    ))}
+                  </Stack>
+                )}
+              </ScrollArea>
+            </Stack>
+          </Tabs.Panel>
+        </Tabs>
       </Modal>
     </>
   )
