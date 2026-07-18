@@ -71,8 +71,31 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    loadCacheMetadata()
-  }, [loadCacheMetadata])
+    const initApp = async () => {
+      try {
+        const list = await dbService.listCached()
+        setCachedList(list)
+        if (list.length > 0) {
+          const sorted = [...list].sort((a, b) => new Date(b.cachedAt).getTime() - new Date(a.cachedAt).getTime())
+          const latest = sorted[0]
+          const record = await dbService.getEncounter(latest.encounterNo)
+          if (record) {
+            setEncounterData(record.data)
+            setSearchQuery(latest.encounterNo)
+            notifications.show({
+              title: 'Last Session Restored',
+              message: `Loaded latest cached encounter: ${latest.encounterNo} (${latest.patientName}).`,
+              color: 'orange',
+              icon: <Database size={16} />,
+            })
+          }
+        }
+      } catch (err: any) {
+        console.error('Error on initial mount load:', err.message)
+      }
+    }
+    initApp()
+  }, [])
 
   const triggerSearch = async (queryToSearch?: string, forceRefresh = false) => {
     const query = (queryToSearch || searchQuery).trim()
