@@ -9,6 +9,66 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+      /* Style overrides for legacy EHR HTML summaries to be adaptive and highly readable */
+      .clinical-summary-html {
+        color-scheme: light dark;
+      }
+      
+      /* Make tables that act as section dividers premium-looking heading banners */
+      .clinical-summary-html table[bgcolor] {
+        background-color: var(--mantine-color-gray-1, #f1f3f5) !important;
+        border-left: 4px solid var(--mantine-color-orange-filled, #e8590c) !important;
+        width: 100% !important;
+        margin-top: 24px !important;
+        margin-bottom: 12px !important;
+        border-collapse: separate !important;
+        border-radius: 0 4px 4px 0 !important;
+        transition: background-color 0.15s ease !important;
+      }
+
+      .clinical-summary-html table[bgcolor] td {
+        padding: 6px 12px !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.03em !important;
+        text-transform: uppercase !important;
+        color: var(--mantine-color-text) !important;
+      }
+
+      /* Dark mode support */
+      [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] {
+        background-color: rgba(255, 255, 255, 0.05) !important;
+        border-left: 4px solid var(--mantine-color-orange-5, #f08c3a) !important;
+      }
+
+      [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] td {
+        color: var(--mantine-color-dark-0, #c1c2c5) !important;
+      }
+
+      /* Handle generic lines and spacing */
+      .clinical-summary-html hr {
+        border: none !important;
+        height: 1px !important;
+        background-color: var(--mantine-color-default-border, #dee2e6) !important;
+        margin: 16px 0 !important;
+      }
+
+      [data-mantine-color-scheme="dark"] .clinical-summary-html hr {
+        background-color: var(--mantine-color-dark-4, #373a40) !important;
+      }
+
+      /* Ensure clear text and bold labels in dark/light mode */
+      .clinical-summary-html b, .clinical-summary-html strong {
+        color: var(--mantine-color-text) !important;
+      }
+
+      [data-mantine-color-scheme="dark"] .clinical-summary-html b, 
+      [data-mantine-color-scheme="dark"] .clinical-summary-html strong {
+        color: var(--mantine-color-dark-0, #c1c2c5) !important;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
