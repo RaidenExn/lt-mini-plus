@@ -262,7 +262,7 @@ class EhrService {
         reportedDate: item.reported_date || item.created_on || '-',
         name: item.file_name || `attachment-${attId}.pdf`,
         category: item.charge_master_type || 'Lab',
-        downloadUrl: `${cleanHost}/SCMS/web/app.php/out/lab/0/batch/null/type/4/encounter/${encounterId}/result/0/attachment/${attId}/download`
+        downloadUrl: `${cleanHost}/SCMS/web/app.php/lab/0/batch/null/type/4/encounter/${encounterId}/result/0/attachment/${attId}/download`
       }
     })
 
