@@ -264,7 +264,7 @@ export default function App() {
         <Group gap="xs">
           <Database size={18} color="orange" />
           <Text fw={800} fz="14px" ff="Outfit, var(--mantine-font-family)">
-            LIFETRENZ PORTAL <Text span fw={400} fz={11} c="dimmed">[Mini App]</Text>
+            lt-mini <Text span fw={400} fz={11} c="dimmed">v1.0</Text>
           </Text>
         </Group>
 
