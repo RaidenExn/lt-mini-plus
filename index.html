@@ -47,35 +47,17 @@
         color: var(--mantine-color-dark-0, #c1c2c5) !important;
       }
 
-      /* Dense summary adjustments & spacer suppression */
-      .clinical-summary-html {
-        line-height: 1.4 !important;
-      }
-
-      /* Hide empty line-height divs and spacer containers */
-      .clinical-summary-html div[style*="line-height"]:has(br:only-child),
-      .clinical-summary-html div[style*="line-height"]:empty,
-      .clinical-summary-html div:empty {
-        display: none !important;
-      }
-
-      /* Suppress redundant or empty line break tags */
-      .clinical-summary-html br {
-        content: "";
-        display: block !important;
-        margin: 2px 0 !important;
-      }
-
+      /* Clean consecutive redundant empty lines, retaining exactly one empty line as a natural divider */
+      .clinical-summary-html div[style*="line-height"]:has(br:only-child) + div[style*="line-height"]:has(br:only-child),
+      .clinical-summary-html div[style*="line-height"]:has(br:only-child) + br,
+      .clinical-summary-html br + div[style*="line-height"]:has(br:only-child),
       .clinical-summary-html br + br {
         display: none !important;
       }
 
-      /* Tighten spacing of content lines and labels */
-      .clinical-summary-html p,
-      .clinical-summary-html div,
-      .clinical-summary-html table {
-        margin-top: 2px !important;
-        margin-bottom: 2px !important;
+      /* Style regular line breaks cleanly without collapsing normal paragraph gaps */
+      .clinical-summary-html br {
+        margin: 4px 0 !important;
       }
 
       /* Handle generic lines and spacing */
