@@ -14,6 +14,10 @@
       /* Style overrides for legacy EHR HTML summaries to be adaptive and highly readable */
       .clinical-summary-html {
         color-scheme: light dark;
+        font-family: var(--mantine-font-family), sans-serif !important;
+        color: var(--mantine-color-text) !important;
+        line-height: 1.5 !important;
+        font-size: 12.5px !important;
       }
       
       /* Make tables that act as section dividers premium-looking heading banners */
@@ -21,18 +25,18 @@
         background-color: var(--mantine-color-gray-1, #f1f3f5) !important;
         border-left: 4px solid var(--mantine-color-orange-filled, #e8590c) !important;
         width: 100% !important;
-        margin-top: 12px !important;
-        margin-bottom: 6px !important;
+        margin-top: 14px !important;
+        margin-bottom: 8px !important;
         border-collapse: separate !important;
         border-radius: 0 4px 4px 0 !important;
         transition: background-color 0.15s ease !important;
       }
 
       .clinical-summary-html table[bgcolor] td {
-        padding: 4px 10px !important;
-        font-size: 11.5px !important;
-        font-weight: 700 !important;
-        letter-spacing: 0.03em !important;
+        padding: 6px 12px !important;
+        font-size: 11px !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.04em !important;
         text-transform: uppercase !important;
         color: var(--mantine-color-text) !important;
       }
@@ -47,17 +51,38 @@
         color: var(--mantine-color-dark-0, #c1c2c5) !important;
       }
 
-      /* Clean consecutive redundant empty lines, retaining exactly one empty line as a natural divider */
-      .clinical-summary-html div[style*="line-height"]:has(br:only-child) + div[style*="line-height"]:has(br:only-child),
-      .clinical-summary-html div[style*="line-height"]:has(br:only-child) + br,
-      .clinical-summary-html br + div[style*="line-height"]:has(br:only-child),
+      /* Subsection block titles - guarantee block-level spacing and nice separation */
+      .clinical-section-title {
+        display: block !important;
+        margin-top: 10px !important;
+        margin-bottom: 4px !important;
+        font-weight: 700 !important;
+        font-size: 11.5px !important;
+        letter-spacing: 0.02em !important;
+        text-transform: uppercase !important;
+        color: var(--mantine-color-orange-filled, #e8590c) !important;
+      }
+
+      [data-mantine-color-scheme="dark"] .clinical-section-title {
+        color: var(--mantine-color-orange-4, #ff922b) !important;
+      }
+
+      /* Structured clinical line break spacing replacing raw empty divs */
+      .clinical-line-break {
+        display: block !important;
+        height: 6px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      /* Clean consecutive redundant elements */
       .clinical-summary-html br + br {
         display: none !important;
       }
 
       /* Style regular line breaks cleanly without collapsing normal paragraph gaps */
       .clinical-summary-html br {
-        margin: 4px 0 !important;
+        margin: 2px 0 !important;
       }
 
       /* Handle generic lines and spacing */
@@ -65,7 +90,7 @@
         border: none !important;
         height: 1px !important;
         background-color: var(--mantine-color-default-border, #dee2e6) !important;
-        margin: 8px 0 !important;
+        margin: 10px 0 !important;
       }
 
       [data-mantine-color-scheme="dark"] .clinical-summary-html hr {

@@ -379,6 +379,41 @@ export default function App() {
     )
   }
 
+  function processSummaryHtml(html: string): string {
+    if (!html) return ''
+    
+    // Remove duplicate nested page tags
+    let clean = html
+      .replace(/<!DOCTYPE html>/gi, '')
+      .replace(/<body[^>]*>/gi, '')
+      .replace(/<\/body>/gi, '')
+      .replace(/<\/html>/gi, '')
+
+    // Convert spacing divs into standard unified block spacers
+    clean = clean.replace(/<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br><\/div>/gi, '<div class="clinical-line-break"></div>')
+    clean = clean.replace(/<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br\s*\/><\/div>/gi, '<div class="clinical-line-break"></div>')
+
+    // Standard clinical titles to isolate and wrap in block headings
+    const sections = [
+      'Known Allergy\\s*:',
+      'Patient\\s+Complaints\\s*:',
+      'History\\s+of\\s+Present\\s+illness\\s*\\(HPI\\)\\s*:',
+      'Family\\s+History\\s*:',
+      'Vitals\\s*:',
+      'Diagnosed\\s+Problems\\s*:',
+      'Plan\\s+Notes\\s*:',
+      'Procedure\\s+Orders\\s*:',
+      'Procedure\\s+Notes\\s*:'
+    ]
+
+    for (const section of sections) {
+      const regex = new RegExp(`<b>(${section})\\s*<\\/b>`, 'gi')
+      clean = clean.replace(regex, '<div class="clinical-section-title"><b>$1</b></div>')
+    }
+
+    return clean
+  }
+
   function renderClinicalSummary() {
     if (!encounterData) return null
     return (
@@ -413,11 +448,9 @@ export default function App() {
               className="clinical-summary-html"
               style={{
                 color: 'var(--mantine-color-text)',
-                fontSize: '12px',
-                lineHeight: 1.6,
-                fontFamily: 'var(--mantine-font-family)',
+                lineHeight: 1.5,
               }}
-              dangerouslySetInnerHTML={{ __html: encounterData.summaryHtml }}
+              dangerouslySetInnerHTML={{ __html: processSummaryHtml(encounterData.summaryHtml) }}
             />
           </ScrollArea>
         </Box>
