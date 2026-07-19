@@ -72,6 +72,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    document.title = `lt-mini v${__APP_VERSION__}`
     const initApp = async () => {
       try {
         const list = await dbService.listCached()
@@ -262,12 +263,12 @@ export default function App() {
   function renderHeader() {
     return (
       <Group justify="space-between" h="100%" px="md" gap="xs">
-        <Group gap="xs">
+         <Group gap="xs">
           <Database size={18} color="orange" />
           <Text fw={800} fz="14px" ff="Outfit, var(--mantine-font-family)">
-            lt-mini <Text span fw={400} fz={11} c="dimmed">v1.0</Text>
+            lt-mini <Text span fw={400} fz={11} c="dimmed">v{__APP_VERSION__}</Text>
           </Text>
-        </Group>
+         </Group>
 
         {encounterData && (
           <Group gap="md" px="md" h="100%" align="center">
