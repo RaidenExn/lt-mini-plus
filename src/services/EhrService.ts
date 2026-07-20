@@ -1,9 +1,9 @@
+import ky from "ky";
 import { EhrSettings, DEFAULT_SETTINGS, EHR_ENDPOINTS } from "../config";
 export type { EhrSettings };
 
 const REQUEST_TIMEOUT = 30000;
 const MAX_RETRIES = 2;
-const RETRY_DELAY = 1000;
 
 class EhrService {
   private settings: EhrSettings = { ...DEFAULT_SETTINGS };
@@ -46,65 +46,38 @@ class EhrService {
     };
   }
 
-  private async fetchWithTimeout(
-    url: string,
-    options: RequestInit,
-    timeout = REQUEST_TIMEOUT,
-  ): Promise<Response> {
-    const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), timeout);
-    try {
-      return await fetch(url, { ...options, signal: controller.signal });
-    } finally {
-      clearTimeout(id);
-    }
+  private getClient() {
+    const { hostUrl } = this.settings;
+    const cleanHost = hostUrl.replace(/\/$/, "");
+    return ky.create({
+      prefix: `${cleanHost}/SCMS/web/app.php`,
+      timeout: REQUEST_TIMEOUT,
+      retry: {
+        limit: MAX_RETRIES,
+        methods: ["post"],
+        statusCodes: [408, 500, 502, 503, 504],
+      },
+    });
   }
 
   private async ehrFetchWithRetry(
     endpoint: string,
     body: any,
     envelopeBuilder?: (body: any) => any,
-    retries = MAX_RETRIES,
   ): Promise<any> {
-    const { hostUrl } = this.settings;
-    const cleanHost = hostUrl.replace(/\/$/, "");
-    const targetUrl = `${cleanHost}/SCMS/web/app.php/${endpoint}`;
+    const client = this.getClient();
     const envelope = envelopeBuilder
       ? envelopeBuilder(body)
       : this.serviceEnvelope(body);
 
-    let lastError: Error;
-
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      try {
-        const response = await this.fetchWithTimeout(targetUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(envelope),
-        });
-
-        if (!response.ok) {
-          throw new Error(
-            `EHR Server returned ${response.status}: ${response.statusText}`,
-          );
-        }
-
-        return await response.json();
-      } catch (err: any) {
-        lastError = err;
-        if (err.name === "AbortError") {
-          throw new Error("Request timeout");
-        }
-        if (attempt < retries) {
-          await new Promise((r) => setTimeout(r, RETRY_DELAY * (attempt + 1)));
-        }
+    try {
+      return await client.post(endpoint, { json: envelope }).json();
+    } catch (err: any) {
+      if (err.name === "TimeoutError") {
+        throw new Error("Request timeout");
       }
+      throw err;
     }
-
-    throw lastError!;
   }
 
   private extractSuffix(encounterNo: string): string {
@@ -393,7 +366,7 @@ class EhrService {
 
     const targetUrl = `${cleanHost}/SCMS/web/app.php/${EHR_ENDPOINTS.pdfSummaryPath(patientId, siteId, encounterId, userId)}`;
 
-    const response = await this.fetchWithTimeout(targetUrl, { method: "GET" });
+    const response = await ky.get(targetUrl, { timeout: REQUEST_TIMEOUT });
     if (!response.ok) throw new Error(`PDF fetch failed: ${response.status}`);
     const arrayBuffer = await response.arrayBuffer();
     const blob = new Blob([arrayBuffer], { type: "application/pdf" });
