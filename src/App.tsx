@@ -475,45 +475,53 @@ export default function App() {
         >
           <Activity size={14} color="orange" />
           <Text size="xs" fw={800}>
-            ACTIVE DIAGNOSES (ICD-10)
+            ACTIVE DIAGNOSES
           </Text>
         </Group>
 
         {encounterData.diagnoses?.length === 0 ? (
           <Text size="xs" c="dimmed">
-            No ICD Diagnoses loaded.
+            No Active Diagnoses recorded.
           </Text>
         ) : (
-          <Stack gap="xs">
-            {encounterData.diagnoses?.map((diag: any, idx: number) => (
-              <Box
-                key={diag.code + idx}
-                style={{
-                  borderLeft:
-                    diag.type === "Primary"
-                      ? "3px solid var(--mantine-color-orange-5)"
-                      : "2px solid var(--mantine-color-border)",
-                }}
-                pl="xs"
-                py={4}
-              >
-                <Group gap="xs" align="center" mb={2}>
-                  <Badge
-                    size="xs"
-                    color={diag.type === "Primary" ? "orange" : "gray"}
-                  >
-                    {diag.code}
-                  </Badge>
-                  <Text size="xs" fw={700}>
-                    {diag.type} Diagnosis
-                  </Text>
-                </Group>
-                <Text size="xs" c="dimmed">
-                  {diag.desc}
-                </Text>
-              </Box>
-            ))}
-          </Stack>
+          <Table verticalSpacing="xs" highlightOnHover fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ width: 60 }}>Type</Table.Th>
+                <Table.Th>Description</Table.Th>
+                <Table.Th ta="right">ICD-10</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {encounterData.diagnoses.map((diag: any, idx: number) => {
+                const isPrimary = diag.type === "Primary";
+                return (
+                  <Table.Tr key={diag.code + idx}>
+                    <Table.Td>
+                      <Badge
+                        size="xs"
+                        color={isPrimary ? "orange" : "gray"}
+                        variant="light"
+                      >
+                        {isPrimary ? "pdx" : "sdx"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td fw={700} c="text" style={{ fontSize: "11.5px" }}>
+                      {diag.desc}
+                    </Table.Td>
+                    <Table.Td
+                      ta="right"
+                      style={{
+                        fontFamily: "var(--mantine-font-family-monospace)",
+                      }}
+                    >
+                      {diag.code}
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
         )}
       </Card>
     );
