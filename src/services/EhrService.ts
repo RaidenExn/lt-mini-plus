@@ -1,4 +1,5 @@
 import ky from "ky";
+import dayjs from "dayjs";
 import { EhrSettings, DEFAULT_SETTINGS, EHR_ENDPOINTS } from "../config";
 export type { EhrSettings };
 
@@ -102,8 +103,8 @@ class EhrService {
       searchFromDate = `${year}-01-01`;
       searchToDate = `${year}-12-31`;
     } else {
-      searchFromDate = this.getDateStrYearsAgo(5);
-      searchToDate = this.getDateStrYearsAgo(-1);
+      searchFromDate = dayjs().subtract(5, "year").format("YYYY-MM-DD");
+      searchToDate = dayjs().add(1, "year").format("YYYY-MM-DD");
     }
 
     let targetSiteId = this.settings.siteId;
@@ -226,8 +227,8 @@ class EhrService {
     const cleanHost = hostUrl.replace(/\/$/, "");
 
     const encDate = this.parseEncounterDate(selectedRow);
-    const fromDate = this.formatDate(this.addMonths(encDate, -24));
-    const toDate = this.formatDate(new Date());
+    const fromDate = dayjs(encDate).subtract(24, "month").format("YYYY-MM-DD");
+    const toDate = dayjs().format("YYYY-MM-DD");
 
     const [
       summaryRes,
@@ -371,25 +372,6 @@ class EhrService {
     const arrayBuffer = await response.arrayBuffer();
     const blob = new Blob([arrayBuffer], { type: "application/pdf" });
     return URL.createObjectURL(blob);
-  }
-
-  private getDateStrYearsAgo(years: number): string {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - years);
-    return this.formatDate(d);
-  }
-
-  private addMonths(date: Date, months: number): Date {
-    const result = new Date(date);
-    result.setMonth(result.getMonth() + months);
-    return result;
-  }
-
-  private formatDate(d: Date): string {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
   }
 }
 

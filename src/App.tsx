@@ -1,16 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AppShell,
   AppShellHeader,
   AppShellMain,
-  Card,
   Group,
   Text,
   TextInput,
   Button,
   ActionIcon,
-  Badge,
-  Table,
   Box,
   Tooltip,
   ScrollArea,
@@ -19,79 +16,172 @@ import {
   Popover,
   useMantineColorScheme,
   Flex,
+  Divider,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   Settings,
   Sun,
   Moon,
   Database,
-  Calendar,
-  History,
-  Activity,
-  ExternalLink,
+  RefreshCw,
+  Clipboard,
 } from "lucide-react";
 
-import { dbService, CacheMetadata } from "./services/BrowserDbService";
+import { dbService } from "./services/BrowserDbService";
 import { ehrService } from "./services/EhrService";
 import { ClinicalSummary } from "./components/ClinicalSummary";
 import { SettingsModal } from "./components/SettingsModal";
+import { ActiveDiagnoses } from "./components/ActiveDiagnoses";
+import { LabResults } from "./components/LabResults";
+import { VisitsTimeline } from "./components/VisitsTimeline";
+import { useAppStore } from "./store/useAppStore";
+
+const fetchEncounter = async (query: string) => {
+  const normalizedQuery = query.trim().toUpperCase();
+  if (!normalizedQuery) return null;
+
+  // Check local IndexedDB cache first
+  const cached = await dbService.getEncounter(normalizedQuery);
+  if (cached) {
+    return {
+      bundle: cached.data,
+      isCached: true,
+      sizeBytes: cached.sizeBytes,
+    };
+  }
+
+  // Fetch live from EHR
+  const searchResult = await ehrService.searchEncounter(normalizedQuery);
+  const resolvedRow = searchResult.selected;
+  const bundle = await ehrService.loadEncounterBundle(resolvedRow);
+
+  const patientName = resolvedRow.patient_name || "Anonymous";
+  const canonicalId = String(
+    resolvedRow.display_encounter_configno || normalizedQuery,
+  ).toUpperCase();
+
+  // Store in IndexedDB
+  const sizeBytes = await dbService.storeEncounter(
+    canonicalId,
+    patientName,
+    bundle,
+  );
+
+  return {
+    bundle,
+    isCached: false,
+    sizeBytes,
+  };
+};
 
 export default function App() {
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
+  const queryClient = useQueryClient();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [encounterData, setEncounterData] = useState<any | null>(null);
-  const [cachedList, setCachedList] = useState<CacheMetadata[]>([]);
-  const [popoverOpened, setPopoverOpened] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const {
+    searchQuery,
+    setSearchQuery,
+    popoverOpened,
+    setPopoverOpened,
+    setShowSettings,
+    cachedList,
+    loadCachedList,
+  } = useAppStore();
 
-  const loadCacheMetadata = useCallback(async () => {
-    try {
-      const list = await dbService.listCached();
-      setCachedList(list);
-    } catch (err: any) {
-      console.error("Error fetching cache list:", err.message);
-    }
-  }, []);
+  const [activeEncounterNo, setActiveEncounterNo] = useState("");
+  const lastNotifiedEncounter = useRef<string | null>(null);
 
+  // TanStack Query for remote/cached state
+  const { data, isLoading, error, isFetching } = useQuery({
+    queryKey: ["encounter", activeEncounterNo],
+    queryFn: () => fetchEncounter(activeEncounterNo),
+    enabled: !!activeEncounterNo,
+    staleTime: Infinity, // Avoid auto-refetch unless requested
+  });
+
+  const encounterData = data?.bundle || null;
+
+  // Initialize and load last session
   useEffect(() => {
     document.title = `lt-mini v${__APP_VERSION__}`;
     const initApp = async () => {
-      try {
-        const list = await dbService.listCached();
-        setCachedList(list);
-        if (list.length > 0) {
-          const sorted = [...list].sort(
-            (a, b) =>
-              new Date(b.cachedAt).getTime() - new Date(a.cachedAt).getTime(),
-          );
-          const latest = sorted[0];
-          const record = await dbService.getEncounter(latest.encounterNo);
-          if (record) {
-            setEncounterData(record.data);
-            setSearchQuery(latest.encounterNo);
-            notifications.show({
-              title: "Last Session Restored",
-              message: `Loaded latest cached encounter: ${latest.encounterNo} (${latest.patientName}).`,
-              color: "orange",
-              icon: <Database size={16} />,
-            });
-          }
-        }
-      } catch (err: any) {
-        console.error("Error on initial mount load:", err.message);
+      await loadCachedList();
+      const list = useAppStore.getState().cachedList;
+      if (list.length > 0) {
+        const sorted = [...list].sort(
+          (a, b) =>
+            new Date(b.cachedAt).getTime() - new Date(a.cachedAt).getTime(),
+        );
+        const latest = sorted[0];
+        setSearchQuery(latest.encounterNo);
+        setActiveEncounterNo(latest.encounterNo);
       }
     };
     initApp();
-  }, []);
+  }, [loadCachedList, setSearchQuery]);
 
-  const triggerSearch = async (
-    queryToSearch?: string,
-    forceRefresh = false,
-  ) => {
+  // Reactive side-effects when search results resolve
+  useEffect(() => {
+    if (!data) return;
+
+    const encId = activeEncounterNo;
+    if (lastNotifiedEncounter.current === encId) return;
+    lastNotifiedEncounter.current = encId;
+
+    loadCachedList();
+
+    if (data.isCached) {
+      notifications.show({
+        title: "Cache Hit (Gzip IndexedDB)",
+        message: `Loaded record for ${encId} instantly (0ms retrieval / ${formatBytes(data.sizeBytes)}).`,
+        color: "green",
+        icon: <Database size={16} />,
+      });
+    } else {
+      notifications.show({
+        title: "Success",
+        message: `Loaded real-time bundle from EHR. Cached compressed (${formatBytes(data.sizeBytes)}).`,
+        color: "green",
+        icon: <Database size={16} />,
+      });
+    }
+  }, [data, activeEncounterNo, loadCachedList]);
+
+  // Live query fetching loading toast
+  useEffect(() => {
+    if (isFetching && !data) {
+      notifications.show({
+        id: "ehr-fetch-toast",
+        title: "Querying EHR Server",
+        message: `Performing live Nursing search for "${activeEncounterNo}"...`,
+        loading: true,
+        autoClose: false,
+      });
+    } else if (!isFetching) {
+      notifications.hide("ehr-fetch-toast");
+    }
+  }, [isFetching, activeEncounterNo, data]);
+
+  // Error notifications
+  useEffect(() => {
+    if (error) {
+      notifications.show({
+        id: "ehr-fetch-toast",
+        title: "Fetch Error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch encounter data.",
+        color: "red",
+        autoClose: 5000,
+      });
+    }
+  }, [error]);
+
+  const triggerSearch = (queryToSearch?: string) => {
     const query = (queryToSearch || searchQuery).trim();
     if (!query) {
       notifications.show({
@@ -101,106 +191,47 @@ export default function App() {
       });
       return;
     }
+    setSearchQuery(query);
+    setActiveEncounterNo(query);
+  };
 
-    setLoading(true);
-    setEncounterData(null);
+  const handleForceRefresh = async () => {
+    const query = searchQuery.trim();
+    if (!query) return;
 
+    // Remove from local IndexedDB cache first
+    await dbService.removeEncounter(query);
+    await loadCachedList();
+
+    // Reset current notified state so notification fires again
+    lastNotifiedEncounter.current = null;
+
+    // Reset query client cache and refetch
+    queryClient.invalidateQueries({ queryKey: ["encounter", query] });
+    setActiveEncounterNo(query);
+  };
+
+  const handlePasteAndLoad = async () => {
     try {
-      if (!forceRefresh) {
-        const cachedRecord = await dbService.getEncounter(query);
-        if (cachedRecord) {
-          setEncounterData(cachedRecord.data);
-          notifications.show({
-            title: "Cache Hit (Gzip IndexedDB)",
-            message: `Loaded record for ${query} instantly (0ms retrieval / ${formatBytes(cachedRecord.sizeBytes)}).`,
-            color: "green",
-            icon: <Database size={16} />,
-          });
-          setLoading(false);
-          return;
-        }
+      const text = await navigator.clipboard.readText();
+      const cleanText = text.trim();
+      if (cleanText) {
+        setSearchQuery(cleanText);
+        triggerSearch(cleanText);
+      } else {
+        notifications.show({
+          title: "Clipboard Empty",
+          message: "No readable text in clipboard.",
+          color: "yellow",
+        });
       }
-
+    } catch {
       notifications.show({
-        id: "ehr-fetch-toast",
-        title: "Querying EHR Server",
-        message: `Performing live Nursing search for "${query}"...`,
-        loading: true,
-        autoClose: false,
-      });
-
-      const searchResult = await ehrService.searchEncounter(query);
-      const resolvedRow = searchResult.selected;
-      const bundle = await ehrService.loadEncounterBundle(resolvedRow);
-
-      const patientName = resolvedRow.patient_name || "Anonymous";
-      const canonicalId = String(
-        resolvedRow.display_encounter_configno || query,
-      ).toUpperCase();
-
-      const sizeBytes = await dbService.storeEncounter(
-        canonicalId,
-        patientName,
-        bundle,
-      );
-      await loadCacheMetadata();
-
-      setEncounterData(bundle);
-
-      notifications.update({
-        id: "ehr-fetch-toast",
-        title: "Success",
-        message: `Loaded real-time bundle from EHR. Cached compressed (${formatBytes(sizeBytes)}).`,
-        color: "green",
-        loading: false,
-        autoClose: 3000,
-      });
-    } catch (err: any) {
-      console.error(err);
-      notifications.update({
-        id: "ehr-fetch-toast",
-        title: "Fetch Error",
-        message: err.message || "Failed to fetch encounter data.",
-        color: "red",
-        loading: false,
-        autoClose: 5000,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleClearDbCache = async () => {
-    if (
-      window.confirm(
-        "Are you sure you want to completely clear the local database cache?",
-      )
-    ) {
-      await dbService.clearAll();
-      await loadCacheMetadata();
-      setEncounterData(null);
-      notifications.show({
-        title: "Database Cache Cleared",
-        message: "All compressed IndexedDB assets deleted.",
+        title: "Clipboard Access Denied",
+        message: "Could not read clipboard. Please check browser permissions.",
         color: "red",
       });
     }
-  };
-
-  const handleRemoveCacheItem = async (eNo: string) => {
-    await dbService.removeEncounter(eNo);
-    await loadCacheMetadata();
-    if (
-      encounterData?.selected?.display_encounter_configno?.toUpperCase() ===
-      eNo.toUpperCase()
-    ) {
-      setEncounterData(null);
-    }
-    notifications.show({
-      title: "Cached Item Removed",
-      message: `${eNo} deleted from local space.`,
-      color: "blue",
-    });
   };
 
   function formatBytes(bytes: number): string {
@@ -214,29 +245,6 @@ export default function App() {
   const openPdfInNewTab = (url: string) => {
     if (!url) return;
     window.open(url, "_blank");
-  };
-
-  const handlePasteAndLoad = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      const cleanText = text.trim();
-      if (cleanText) {
-        setSearchQuery(cleanText);
-        triggerSearch(cleanText, false);
-      } else {
-        notifications.show({
-          title: "Clipboard Empty",
-          message: "No readable text in clipboard.",
-          color: "yellow",
-        });
-      }
-    } catch (err: any) {
-      notifications.show({
-        title: "Clipboard Access Denied",
-        message: "Could not read clipboard. Please check browser permissions.",
-        color: "red",
-      });
-    }
   };
 
   function renderHeader() {
@@ -304,14 +312,18 @@ export default function App() {
 
         <Group gap="xs">
           <Button
-            onClick={() => triggerSearch(undefined, true)}
+            onClick={handleForceRefresh}
             color="orange"
             variant="outline"
-            loading={loading}
+            loading={isLoading || isFetching}
             size="xs"
-            fz={11}
+            px={{ base: 6, sm: "xs" }}
+            title="Force Refresh"
           >
-            force refresh
+            <Flex gap={4} align="center" wrap="nowrap">
+              <RefreshCw size={13} />
+              <Box visibleFrom="sm">force refresh</Box>
+            </Flex>
           </Button>
 
           <Popover
@@ -334,8 +346,8 @@ export default function App() {
                 }
                 leftSection={<Search size={13} color="dimmed" />}
                 size="xs"
-                w={200}
-                disabled={loading}
+                w={{ base: 120, xs: 150, sm: 200 }}
+                disabled={isLoading || isFetching}
               />
             </Popover.Target>
             <Popover.Dropdown p={4}>
@@ -406,22 +418,30 @@ export default function App() {
           <Button
             onClick={() => triggerSearch()}
             color="orange"
-            loading={loading}
+            loading={isLoading || isFetching}
             size="xs"
-            fz={11}
+            px={{ base: 6, sm: "xs" }}
+            title="Search"
           >
-            Search
+            <Flex gap={4} align="center" wrap="nowrap">
+              <Search size={13} />
+              <Box visibleFrom="xs">Search</Box>
+            </Flex>
           </Button>
 
           <Button
             onClick={handlePasteAndLoad}
             color="orange"
             variant="outline"
-            loading={loading}
+            loading={isLoading || isFetching}
             size="xs"
-            fz={11}
+            px={{ base: 6, sm: "xs" }}
+            title="Paste & Load"
           >
-            paste & load
+            <Flex gap={4} align="center" wrap="nowrap">
+              <Clipboard size={13} />
+              <Box visibleFrom="sm">paste & load</Box>
+            </Flex>
           </Button>
 
           <Tooltip label="Swap Color Theme" openDelay={0} closeDelay={0}>
@@ -463,220 +483,6 @@ export default function App() {
     );
   }
 
-  function renderDiagnoses() {
-    if (!encounterData) return null;
-    return (
-      <Card withBorder radius="md" p="md">
-        <Group
-          gap="xs"
-          mb="xs"
-          pb="xs"
-          style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
-        >
-          <Activity size={14} color="orange" />
-          <Text size="xs" fw={800}>
-            ACTIVE DIAGNOSES
-          </Text>
-        </Group>
-
-        {encounterData.diagnoses?.length === 0 ? (
-          <Text size="xs" c="dimmed">
-            No Active Diagnoses recorded.
-          </Text>
-        ) : (
-          <Table verticalSpacing="xs" highlightOnHover fz="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th style={{ width: 60 }}>Type</Table.Th>
-                <Table.Th>Description</Table.Th>
-                <Table.Th ta="right">ICD-10</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {encounterData.diagnoses.map((diag: any, idx: number) => {
-                const isPrimary = diag.type === "Primary";
-                return (
-                  <Table.Tr key={diag.code + idx}>
-                    <Table.Td>
-                      <Badge
-                        size="xs"
-                        color={isPrimary ? "orange" : "gray"}
-                        variant="light"
-                      >
-                        {isPrimary ? "pdx" : "sdx"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td fw={700} c="text" style={{ fontSize: "11.5px" }}>
-                      {diag.desc}
-                    </Table.Td>
-                    <Table.Td
-                      ta="right"
-                      style={{
-                        fontFamily: "var(--mantine-font-family-monospace)",
-                      }}
-                    >
-                      {diag.code}
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        )}
-      </Card>
-    );
-  }
-
-  function renderResults() {
-    if (!encounterData) return null;
-    return (
-      <Card withBorder radius="md" p="md">
-        <Group
-          gap="xs"
-          mb="xs"
-          pb="xs"
-          style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
-          wrap="wrap"
-          align="center"
-        >
-          <History size={14} color="orange" />
-          <Text size="xs" fw={800}>
-            LAB & RADIOLOGY RESULTS
-          </Text>
-          <Badge size="xs" variant="outline" color="gray">
-            {encounterData.attachments?.length || 0}
-          </Badge>
-        </Group>
-
-        {encounterData.attachments?.length === 0 ? (
-          <Text size="xs" c="dimmed">
-            No result documents recorded.
-          </Text>
-        ) : (
-          <Table striped highlightOnHover fz="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Report Date</Table.Th>
-                <Table.Th>Name</Table.Th>
-                <Table.Th ta="right">Action</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {encounterData.attachments.map((item: any, i: number) => (
-                <Table.Tr key={i}>
-                  <Table.Td style={{ whiteSpace: "nowrap" }}>
-                    {item.reportedDate}
-                  </Table.Td>
-                  <Table.Td fw={600} style={{ wordBreak: "break-all" }}>
-                    {item.name}
-                  </Table.Td>
-                  <Table.Td ta="right">
-                    {item.downloadUrl ? (
-                      <Tooltip
-                        label="Open report document"
-                        openDelay={0}
-                        closeDelay={0}
-                      >
-                        <Button
-                          size="xxs"
-                          variant="outline"
-                          color="orange"
-                          leftSection={<ExternalLink size={11} />}
-                          onClick={() => openPdfInNewTab(item.downloadUrl)}
-                          fz={10}
-                          h={22}
-                          px={8}
-                        >
-                          Open
-                        </Button>
-                      </Tooltip>
-                    ) : (
-                      "-"
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        )}
-      </Card>
-    );
-  }
-
-  function renderVisits() {
-    if (!encounterData) return null;
-    return (
-      <Card withBorder radius="md" p="md">
-        <Group
-          gap="xs"
-          mb="xs"
-          pb="xs"
-          style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
-          wrap="wrap"
-          align="center"
-        >
-          <Calendar size={14} color="orange" />
-          <Text size="xs" fw={800}>
-            VISIT CONSULTATION TIMELINE
-          </Text>
-          <Badge size="xs" variant="outline" color="gray">
-            {encounterData.visits?.length || 0}
-          </Badge>
-        </Group>
-
-        {encounterData.visits?.length === 0 ? (
-          <Text size="xs" c="dimmed">
-            No historic visits found.
-          </Text>
-        ) : (
-          <Table striped highlightOnHover verticalSpacing="xs" fz="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Encounter</Table.Th>
-                <Table.Th>Appt Date</Table.Th>
-                <Table.Th>Doctor</Table.Th>
-                <Table.Th ta="right">Status</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {encounterData.visits.map((visit: any, index: number) => {
-                const status = visit.appointment_status || "Consulted";
-                const isFinal = status === "Finalized" || status === "Billed";
-                return (
-                  <Table.Tr key={index}>
-                    <Table.Td fw={600}>
-                      {visit.display_encounter ||
-                        visit.display_encounter_configno ||
-                        "Encounter"}
-                    </Table.Td>
-                    <Table.Td style={{ whiteSpace: "nowrap" }}>
-                      {visit.start_date || visit.actual_encounter_start_date}
-                    </Table.Td>
-                    <Table.Td
-                      maw={120}
-                      style={{
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {visit.phy_name || "N/A"}
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Badge size="xs" color={isFinal ? "green" : "gray"}>
-                        {status}
-                      </Badge>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        )}
-      </Card>
-    );
-  }
-
   return (
     <>
       <AppShell
@@ -696,16 +502,54 @@ export default function App() {
           display="flex"
           style={{ overflow: "hidden", flexDirection: "column" }}
         >
+          {encounterData && (
+            <Box
+              hiddenFrom="sm"
+              px="md"
+              py="xs"
+              bg="var(--mantine-color-default-hover)"
+              style={{
+                borderBottom: "1px solid var(--mantine-color-border)",
+              }}
+            >
+              <Group gap="xs" justify="space-between">
+                <Text fz="xs" fw={700} c="text" truncate style={{ flex: 1 }}>
+                  {encounterData.selected?.patient_name || "-"}
+                </Text>
+                <Group gap="xs">
+                  <Text fz="xs" fw={700} c="orange">
+                    {encounterData.selected?.description ||
+                      encounterData.selected?.gender ||
+                      "N/A"}
+                  </Text>
+                  <Text fz="xs" c="dimmed">
+                    |
+                  </Text>
+                  <Text fz="xs" fw={700} c="text">
+                    {encounterData.selected?.age_years
+                      ? `${encounterData.selected.age_years} Y`
+                      : encounterData.selected?.age || "N/A"}
+                  </Text>
+                </Group>
+              </Group>
+            </Box>
+          )}
+
           {!encounterData ? (
             renderPlaceholder()
           ) : (
-            <Flex h="100%" w="100%" gap={0} align="stretch">
+            <Flex
+              h="100%"
+              w="100%"
+              gap={0}
+              align="stretch"
+              direction={{ base: "column", md: "row" }}
+            >
               <Box
-                w="50%"
-                h="100%"
+                w={{ base: "100%", md: "50%" }}
+                h={{ base: "50%", md: "100%" }}
                 display="flex"
                 style={{
-                  borderRight: "1px solid var(--mantine-color-border)",
                   flexDirection: "column",
                   overflow: "hidden",
                 }}
@@ -716,17 +560,32 @@ export default function App() {
                   openPdfInNewTab={openPdfInNewTab}
                 />
               </Box>
+
+              <Divider
+                orientation="horizontal"
+                hiddenFrom="md"
+                color="var(--mantine-color-border)"
+              />
+              <Divider
+                orientation="vertical"
+                visibleFrom="md"
+                color="var(--mantine-color-border)"
+              />
+
               <Box
-                w="50%"
-                h="100%"
+                w={{ base: "100%", md: "50%" }}
+                h={{ base: "50%", md: "100%" }}
                 display="flex"
                 style={{ flexDirection: "column", overflow: "hidden" }}
               >
                 <ScrollArea h="100%" p="md">
                   <Stack gap="md" pb="md">
-                    {renderDiagnoses()}
-                    {renderResults()}
-                    {renderVisits()}
+                    <ActiveDiagnoses diagnoses={encounterData.diagnoses} />
+                    <LabResults
+                      attachments={encounterData.attachments}
+                      openPdfInNewTab={openPdfInNewTab}
+                    />
+                    <VisitsTimeline visits={encounterData.visits} />
                   </Stack>
                 </ScrollArea>
               </Box>
@@ -735,13 +594,7 @@ export default function App() {
         </AppShellMain>
       </AppShell>
 
-      <SettingsModal
-        opened={showSettings}
-        onClose={() => setShowSettings(false)}
-        cachedList={cachedList}
-        onClearAll={handleClearDbCache}
-        onDeleteRecord={handleRemoveCacheItem}
-      />
+      <SettingsModal />
     </>
   );
 }

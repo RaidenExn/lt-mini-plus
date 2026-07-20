@@ -12,23 +12,16 @@ import {
   Center,
 } from "@mantine/core";
 import { Database, Trash2 } from "lucide-react";
-import { CacheMetadata } from "../services/BrowserDbService";
+import { useAppStore } from "../store/useAppStore";
+import { notifications } from "@mantine/notifications";
 
-interface SettingsModalProps {
-  opened: boolean;
-  onClose: () => void;
-  cachedList: CacheMetadata[];
-  onClearAll: () => Promise<void>;
-  onDeleteRecord: (encounterNo: string) => Promise<void>;
-}
+export function SettingsModal() {
+  const showSettings = useAppStore((state) => state.showSettings);
+  const setShowSettings = useAppStore((state) => state.setShowSettings);
+  const cachedList = useAppStore((state) => state.cachedList);
+  const removeCachedItem = useAppStore((state) => state.removeCachedItem);
+  const clearAllCache = useAppStore((state) => state.clearAllCache);
 
-export function SettingsModal({
-  opened,
-  onClose,
-  cachedList,
-  onClearAll,
-  onDeleteRecord,
-}: SettingsModalProps) {
   const totalCacheBytes = useMemo(() => {
     return cachedList.reduce((sum, item) => sum + (item.sizeBytes || 0), 0);
   }, [cachedList]);
@@ -41,10 +34,34 @@ export function SettingsModal({
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   };
 
+  const handleClearAll = async () => {
+    if (
+      window.confirm(
+        "Are you sure you want to completely clear the local database cache?",
+      )
+    ) {
+      await clearAllCache();
+      notifications.show({
+        title: "Database Cache Cleared",
+        message: "All compressed IndexedDB assets deleted.",
+        color: "red",
+      });
+    }
+  };
+
+  const handleDeleteRecord = async (eNo: string) => {
+    await removeCachedItem(eNo);
+    notifications.show({
+      title: "Cached Item Removed",
+      message: `${eNo} deleted from local space.`,
+      color: "blue",
+    });
+  };
+
   return (
     <Modal
-      opened={opened}
-      onClose={onClose}
+      opened={showSettings}
+      onClose={() => setShowSettings(false)}
       title={
         <Group gap="xs">
           <Database size={16} color="orange" />
@@ -84,7 +101,7 @@ export function SettingsModal({
               variant="outline"
               size="xs"
               leftSection={<Trash2 size={13} />}
-              onClick={onClearAll}
+              onClick={handleClearAll}
               disabled={cachedList.length === 0}
             >
               Clear All Cache
@@ -146,7 +163,7 @@ export function SettingsModal({
                         size="xxs"
                         variant="subtle"
                         color="red"
-                        onClick={() => onDeleteRecord(row.encounterNo)}
+                        onClick={() => handleDeleteRecord(row.encounterNo)}
                         h={22}
                         px={6}
                       >

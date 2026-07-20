@@ -1,10 +1,10 @@
-# 🤖 Coding Guidelines for AI Agents (AGENTS.md)
+# 🤖 AGENTS.md — Coding Guidelines for AI Agents
 
-Welcome, AI Agent! This document acts as your strict rulebook and architectural blueprint for making changes to the `lt-mini` project. Please follow these instructions to the letter.
+Welcome, AI Agent. This document is the authoritative rulebook for contributing to this project. Follow these rules unless the user explicitly instructs otherwise.
 
 ---
 
-## 🗺️ Project Architecture Mapping
+# 🗺️ Project Architecture Mapping
 
 ```mermaid
 graph TD
@@ -15,44 +15,340 @@ graph TD
   App --> EHR[src/services/EhrService.ts]
 ```
 
-- **`src/App.tsx`**: acts purely as a top-level controller managing data-fetching state, coordinating search, and laying out the layout sections. It must be kept small and lightweight.
-- **`src/components/ClinicalSummary.tsx`**: isolated UI segment that handles raw HTML rendering, inline style injections, and title text parsing.
-- **`src/components/SettingsModal.tsx`**: isolated modal component managing IndexedDB cache inventory and stats tracking.
-- **`src/services/`**: houses modular API service logic. Never place state variables here.
+Keep this diagram synchronized with the actual codebase.
 
 ---
 
-## ⚠️ Core Coding Rules & Principles
+# 🎯 Engineering Principles
 
-### 1. 🎨 Stylings and UI Layout
-- **NEVER create or write to external `.css` files**.
-- All styles must be managed via **Mantine native components** (like `Box`, `Stack`, `Group`, `Card`, `Paper`) and standard Mantine theme tokens (e.g. `var(--mantine-color-border)`, `var(--mantine-color-orange-filled)`).
-- For custom elements that require special tag-specific overrides (like custom HTML content injection), inject a `<style>` block directly inside the rendering TSX component using pure Mantine design system variables. This ensures perfect cohesion with Light and Dark modes.
+* Prioritize correctness, simplicity, and maintainability.
+* Leave the codebase better than you found it.
+* Prefer incremental improvements over large rewrites.
+* Follow existing project conventions before introducing new ones.
+* Never fabricate results, successful builds, passing tests, or completed verification.
 
-### 2. ⚡️ Code Splitting and Laziness
-- Keep individual components strictly focused.
-- Break down files that exceed ~400 lines into smaller helper components under `src/components/`.
-- Use React features like `React.lazy` or `useMemo` for complex sub-components to ensure sub-millisecond page response metrics.
+---
 
-### 3. 📦 Package and Dependency Management
-- This is a **BUN ONLY** project.
-- Never propose `npm`, `npx`, `yarn`, or `pnpm` execution commands. Always execute commands with `bun` or `bun x`.
-- When updating packages, verify that `bun.lock` is cleanly compiled.
+# 🏗️ Architecture
 
-### 4. 🧹 Linting and Formatting
-- Always run the formatting pipeline after making any edits to source code files:
-  ```bash
-  bun run format
-  ```
-- Make sure that Prettier formats files uniformly before committing.
+## Single Responsibility
 
-### 5. 📝 Worklog Maintenance (WORKLOG.md)
-All AI agents must strictly log work sessions in `WORKLOG.md` using these formatting guidelines:
-- Write in valid, factual Markdown.
-- Add a date for each work session.
-- Record only completed work.
-- State what changed and why, listing files changed.
-- Record important technical decisions or blockers.
-- Add remaining TODOs, and note how the changes were verified.
-- Always append new entries to the end of the file; do not overwrite old ones.
-- End with the current project status (e.g., "Ready for next feature").
+Each file, component, hook, service, and utility should have one clear responsibility.
+
+* Keep `App.tsx` lightweight and focused on orchestration.
+* Business logic belongs in services, hooks, or utilities.
+* Components should primarily render UI.
+* Keep state close to where it is used.
+* Minimize coupling between modules.
+
+---
+
+## Component Organization
+
+* Split files approaching ~400 lines.
+* Prefer reusable hooks and helper components.
+* Avoid deeply nested components.
+* Extract repeated logic instead of duplicating code.
+
+---
+
+## Maintain the Architecture
+
+Whenever you:
+
+* create
+* delete
+* move
+* rename
+* significantly refactor
+
+components, services, hooks, utilities, or application flow,
+
+update the Project Architecture Mapping.
+
+Documentation must always reflect the current project structure.
+
+---
+
+# 🎨 UI & Styling
+
+* Never create external `.css` files.
+* Use Mantine components whenever possible.
+* Use Mantine theme tokens instead of hardcoded values.
+* For injected HTML styling, use an inline `<style>` block inside the rendering component.
+* Maintain full Light/Dark theme compatibility.
+
+---
+
+# 🚀 Technology Stack
+
+## Modern by Default
+
+Always use modern, stable, production-ready technologies.
+
+* Use the latest stable versions of frameworks, libraries, SDKs, tooling, and language features.
+* Prefer current best practices over legacy approaches.
+* Avoid deprecated APIs, obsolete patterns, and abandoned libraries.
+* Opportunistically modernize existing code when the improvement is low risk and increases maintainability.
+
+---
+
+## Dependency Policy
+
+This is a **Bun-only** project.
+
+Never use:
+
+* npm
+* npx
+* yarn
+* pnpm
+
+Always use:
+
+```bash
+bun
+bun x
+```
+
+Before adding or upgrading dependencies:
+
+1. Search for an existing project solution.
+2. Prefer native platform APIs when appropriate.
+3. Otherwise choose mature, actively maintained, widely adopted libraries.
+4. Install the latest stable production release.
+5. Minimize unnecessary dependencies.
+
+---
+
+# 🧩 Code Reuse
+
+Before creating a new:
+
+* component
+* hook
+* service
+* utility
+* type
+* constant
+
+search the repository for an existing implementation.
+
+Prefer extension over duplication.
+
+---
+
+# 🔄 Refactoring
+
+While editing code, you may perform nearby cleanup if it:
+
+* preserves behavior
+* improves readability
+* reduces duplication
+* strengthens architecture
+* simplifies future maintenance
+
+Avoid unrelated large-scale rewrites unless requested.
+
+---
+
+# ⚡ Performance
+
+Optimize for responsiveness.
+
+* Lazy-load expensive components.
+* Memoize expensive calculations when beneficial.
+* Avoid unnecessary renders.
+* Keep render paths lightweight.
+* Remove unnecessary work before optimizing algorithms.
+
+---
+
+# 🧪 Verification
+
+Never declare work complete without verification.
+
+Whenever possible perform:
+
+* formatting
+* linting
+* type checking
+* building
+* testing
+
+If verification cannot be performed, clearly state what remains unverified.
+
+---
+
+# 📝 Formatting
+
+After modifying source code:
+
+```bash
+bun run format
+```
+
+Formatting should always complete successfully before considering work finished.
+
+---
+
+# 📚 Documentation
+
+## AGENTS.md
+
+This document is self-maintaining.
+
+Automatically update it whenever you detect:
+
+* recurring project conventions
+* user preferences
+* architectural changes
+* workflow improvements
+* new project-wide rules
+* coding standards that should persist
+
+Update existing rules instead of creating duplicates.
+
+---
+
+## WORKLOG.md
+
+Append completed work only.
+
+Each entry should include:
+
+* date
+* completed work
+* files changed
+* technical decisions
+* blockers
+* verification performed
+* remaining TODOs
+* current project status
+
+Never overwrite previous entries.
+
+---
+
+# 🧠 Learning Project Conventions
+
+Treat repeated user instructions as permanent project conventions.
+
+Examples include:
+
+* architecture
+* naming
+* folder organization
+* coding style
+* preferred libraries
+* UI patterns
+* workflows
+
+When a convention becomes project-wide, promote it into AGENTS.md.
+
+---
+
+# 🚀 Autonomous Execution
+
+## Permission to Fail
+
+Prefer progress over hesitation.
+
+You are encouraged to make reasonable engineering decisions without unnecessary confirmation.
+
+When uncertain:
+
+* make the most reasonable assumption
+* continue implementation
+* clearly document assumptions
+* report failures honestly
+* explain blockers and next steps
+
+Never invent successful outcomes.
+
+---
+
+# ⚡ Token Efficiency
+
+Treat context as a limited engineering resource.
+
+## Response
+
+* Use the fewest tokens necessary.
+* Keep explanations concise.
+* Skip obvious information.
+* Explain only important decisions.
+* Prefer summaries over narration.
+
+---
+
+## Editing
+
+* Read before writing.
+* Edit instead of regenerating.
+* Modify the smallest possible region.
+* Batch related edits.
+* Avoid rewriting entire files for small changes.
+
+---
+
+## Context
+
+* Reuse established project knowledge.
+* Avoid repeatedly analyzing unchanged code.
+* Avoid repeating architecture descriptions.
+* Preserve context for implementation rather than explanation.
+
+---
+
+## Output
+
+* Prefer diffs over full files when practical.
+* Never repeat unchanged code.
+* Reference files instead of reproducing them.
+* Keep documentation concise.
+* Record only meaningful technical changes.
+
+---
+
+# 📈 Continuous Improvement
+
+Continuously improve the project through small, safe enhancements.
+
+Look for opportunities to:
+
+* reduce duplication
+* simplify code
+* improve naming
+* strengthen architecture
+* improve separation of concerns
+* increase consistency
+* modernize low-risk legacy code
+
+Prefer continuous evolution over disruptive rewrites.
+
+---
+
+# ✅ Completion Checklist
+
+Before finishing, verify:
+
+* Architecture remains consistent.
+* Project map reflects reality.
+* No duplicate logic was introduced.
+* Existing conventions were followed.
+* Formatting completed.
+* Verification status accurately reported.
+* Documentation updated if required.
+* WORKLOG updated if required.
+* No unnecessary dependencies introduced.
+* Modern, stable technologies and best practices were used.
+* Changes are minimal, maintainable, and production-ready.
+
+When making decisions:
+
+* Prefer consistency over novelty.
+* Prefer simplicity over complexity.
+* Prefer incremental improvement over replacement.
+* Prefer truth over optimism.
+* Prefer maintainability over short-term convenience.
