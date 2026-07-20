@@ -45,3 +45,14 @@ graph TD
   bun run format
   ```
 - Make sure that Prettier formats files uniformly before committing.
+
+### 5. 📝 Worklog Maintenance (WORKLOG.md)
+All AI agents must strictly log work sessions in `WORKLOG.md` using these formatting guidelines:
+- Write in valid, factual Markdown.
+- Add a date for each work session.
+- Record only completed work.
+- State what changed and why, listing files changed.
+- Record important technical decisions or blockers.
+- Add remaining TODOs, and note how the changes were verified.
+- Always append new entries to the end of the file; do not overwrite old ones.
+- End with the current project status (e.g., "Ready for next feature").
