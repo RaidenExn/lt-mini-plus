@@ -1,8 +1,4 @@
-/**
- * Space-Optimized Compressed Database Cache for Browser (IndexedDB + Native Gzip)
- * Bypasses uncompressed storage to save disk space and enforce security rules.
- * Uses native CompressionStream/DecompressionStream (modern browsers only)
- */
+import { openDB, IDBPDatabase } from "idb";
 
 const DB_NAME = "mini_pages_db";
 const STORE_NAME = "encounters";
@@ -25,42 +21,19 @@ interface EncounterRecord {
 }
 
 class BrowserDbService {
-  private db: IDBDatabase | null = null;
+  private db: IDBPDatabase | null = null;
 
-  async open(): Promise<IDBDatabase> {
+  async open(): Promise<IDBPDatabase> {
     if (this.db) return this.db;
 
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-      request.onupgradeneeded = (event) => {
-        const db = request.result;
-        const oldVersion = event.oldVersion;
-
+    this.db = await openDB(DB_NAME, DB_VERSION, {
+      upgrade(db) {
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: "id" });
         }
-
-        if (oldVersion < 2 && db.objectStoreNames.contains(STORE_NAME)) {
-          const store = request.transaction?.objectStore(STORE_NAME);
-          if (store) {
-            store.createIndex("cachedAt", "cachedAt", { unique: false });
-            store.createIndex("sizeBytes", "sizeBytes", { unique: false });
-          }
-        }
-      };
-
-      request.onsuccess = () => {
-        this.db = request.result;
-        resolve(this.db);
-      };
-
-      request.onerror = () => {
-        reject(
-          new Error(`Failed to open IndexedDB: ${request.error?.message}`),
-        );
-      };
+      },
     });
+    return this.db;
   }
 
   private async compress(str: string): Promise<ArrayBuffer> {
@@ -77,10 +50,10 @@ class BrowserDbService {
   }
 
   private async enforceQuota(
-    db: IDBDatabase,
+    db: IDBPDatabase,
     incomingSize: number,
   ): Promise<void> {
-    const records = await this.getAllRecords(db);
+    const records = (await db.getAll(STORE_NAME)) as EncounterRecord[];
     let total = records.reduce((sum, r) => sum + r.sizeBytes, 0);
 
     if (total + incomingSize <= MAX_CACHE_BYTES) return;
@@ -89,29 +62,11 @@ class BrowserDbService {
       (a, b) => new Date(a.cachedAt).getTime() - new Date(b.cachedAt).getTime(),
     );
 
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    const store = tx.objectStore(STORE_NAME);
-
     for (const r of records) {
       if (total + incomingSize <= MAX_CACHE_BYTES) break;
-      await new Promise<void>((res, rej) => {
-        const req = store.delete(r.id);
-        req.onsuccess = () => {
-          total -= r.sizeBytes;
-          res();
-        };
-        req.onerror = () => rej(req.error);
-      });
+      await db.delete(STORE_NAME, r.id);
+      total -= r.sizeBytes;
     }
-  }
-
-  private getAllRecords(db: IDBDatabase): Promise<EncounterRecord[]> {
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => reject(req.error);
-    });
   }
 
   async storeEncounter(
@@ -126,21 +81,16 @@ class BrowserDbService {
 
     await this.enforceQuota(db, sizeBytes);
 
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      const record: EncounterRecord = {
-        id: encounterNo.toUpperCase().trim(),
-        patientName,
-        cachedAt: new Date().toISOString(),
-        payload: compressed,
-        sizeBytes,
-      };
-      const req = store.put(record);
-      req.onsuccess = () => resolve(sizeBytes);
-      req.onerror = () =>
-        reject(new Error(`DB write failed: ${req.error?.message}`));
-    });
+    const record: EncounterRecord = {
+      id: encounterNo.toUpperCase().trim(),
+      patientName,
+      cachedAt: new Date().toISOString(),
+      payload: compressed,
+      sizeBytes,
+    };
+
+    await db.put(STORE_NAME, record);
+    return sizeBytes;
   }
 
   async getEncounter(
@@ -148,69 +98,43 @@ class BrowserDbService {
   ): Promise<{ data: any; cachedAt: string; sizeBytes: number } | null> {
     const db = await this.open();
     const key = encounterNo.toUpperCase().trim();
+    const record = (await db.get(STORE_NAME, key)) as
+      EncounterRecord | undefined;
 
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).get(key);
-      req.onsuccess = async () => {
-        const record = req.result as EncounterRecord | undefined;
-        if (!record?.payload) return resolve(null);
-        try {
-          const jsonStr = await this.decompress(record.payload);
-          resolve({
-            data: JSON.parse(jsonStr),
-            cachedAt: record.cachedAt,
-            sizeBytes: record.sizeBytes,
-          });
-        } catch (e: any) {
-          reject(new Error(`Decompress failed: ${e.message}`));
-        }
+    if (!record?.payload) return null;
+
+    try {
+      const jsonStr = await this.decompress(record.payload);
+      return {
+        data: JSON.parse(jsonStr),
+        cachedAt: record.cachedAt,
+        sizeBytes: record.sizeBytes,
       };
-      req.onerror = () =>
-        reject(new Error(`DB read failed: ${req.error?.message}`));
-    });
+    } catch (e: any) {
+      throw new Error(`Decompress failed: ${e.message}`);
+    }
   }
 
   async listCached(): Promise<CacheMetadata[]> {
     const db = await this.open();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => {
-        const meta = (req.result || []).map((r: EncounterRecord) => ({
-          encounterNo: r.id,
-          patientName: r.patientName || "Unknown Patient",
-          cachedAt: r.cachedAt,
-          sizeBytes: r.sizeBytes,
-        }));
-        resolve(meta);
-      };
-      req.onerror = () =>
-        reject(new Error(`DB list failed: ${req.error?.message}`));
-    });
+    const records = (await db.getAll(STORE_NAME)) as EncounterRecord[];
+    return records.map((r) => ({
+      encounterNo: r.id,
+      patientName: r.patientName || "Unknown Patient",
+      cachedAt: r.cachedAt,
+      sizeBytes: r.sizeBytes,
+    }));
   }
 
   async removeEncounter(encounterNo: string): Promise<void> {
     const db = await this.open();
     const key = encounterNo.toUpperCase().trim();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const req = tx.objectStore(STORE_NAME).delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () =>
-        reject(new Error(`DB delete failed: ${req.error?.message}`));
-    });
+    await db.delete(STORE_NAME, key);
   }
 
   async clearAll(): Promise<void> {
     const db = await this.open();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const req = tx.objectStore(STORE_NAME).clear();
-      req.onsuccess = () => resolve();
-      req.onerror = () =>
-        reject(new Error(`DB clear failed: ${req.error?.message}`));
-    });
+    await db.clear(STORE_NAME);
   }
 }
 
