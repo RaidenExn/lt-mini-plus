@@ -2,111 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f09a52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z'%3E%3C/path%3E%3Cpolyline points='14 2 14 8 20 8'%3E%3C/polyline%3E%3Cline x1='16' y1='13' x2='8' y2='13'%3E%3C/line%3E%3Cline x1='16' y1='17' x2='8' y2='17'%3E%3C/line%3E%3Cpolyline points='10 9 9 9 8 9'%3E%3C/polyline%3E%3C/svg%3E" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f09a52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z'%3E%3C/path%3E%3Cpolyline points='14 2 14 8 20 8'%3E%3C/polyline%3E%3Cline x1='16' y1='13' x2='8' y2='13'%3E%3C/line%3E%3Cline x1='16' y1='17' x2='8' y2='17'%3E%3C/line%3E%3Cpolyline points='10 9 9 9 8 9'%3E%3C/polyline%3E%3C/svg%3E"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lt-mini</title>
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    
-    <style>
-      /* Style overrides for legacy EHR HTML summaries to be adaptive and highly readable */
-      .clinical-summary-html {
-        color-scheme: light dark;
-        font-family: var(--mantine-font-family), sans-serif !important;
-        color: var(--mantine-color-text) !important;
-        line-height: 1.5 !important;
-        font-size: 12.5px !important;
-      }
-      
-      /* Make tables that act as section dividers premium-looking heading banners */
-      .clinical-summary-html table[bgcolor] {
-        background-color: var(--mantine-color-gray-1, #f1f3f5) !important;
-        border-left: 4px solid var(--mantine-color-orange-filled, #e8590c) !important;
-        width: 100% !important;
-        margin-top: 14px !important;
-        margin-bottom: 8px !important;
-        border-collapse: separate !important;
-        border-radius: 0 4px 4px 0 !important;
-        transition: background-color 0.15s ease !important;
-      }
 
-      .clinical-summary-html table[bgcolor] td {
-        padding: 6px 12px !important;
-        font-size: 11px !important;
-        font-weight: 800 !important;
-        letter-spacing: 0.04em !important;
-        text-transform: uppercase !important;
-        color: var(--mantine-color-text) !important;
-      }
-
-      /* Dark mode support */
-      [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] {
-        background-color: rgba(255, 255, 255, 0.05) !important;
-        border-left: 4px solid var(--mantine-color-orange-5, #f08c3a) !important;
-      }
-
-      [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] td {
-        color: var(--mantine-color-dark-0, #c1c2c5) !important;
-      }
-
-      /* Subsection block titles - guarantee block-level spacing and nice separation */
-      .clinical-section-title {
-        display: block !important;
-        margin-top: 10px !important;
-        margin-bottom: 4px !important;
-        font-weight: 700 !important;
-        font-size: 11.5px !important;
-        letter-spacing: 0.02em !important;
-        text-transform: uppercase !important;
-        color: var(--mantine-color-orange-filled, #e8590c) !important;
-      }
-
-      [data-mantine-color-scheme="dark"] .clinical-section-title {
-        color: var(--mantine-color-orange-4, #ff922b) !important;
-      }
-
-      /* Structured clinical line break spacing replacing raw empty divs */
-      .clinical-line-break {
-        display: block !important;
-        height: 6px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-
-      /* Clean consecutive redundant elements */
-      .clinical-summary-html br + br {
-        display: none !important;
-      }
-
-      /* Style regular line breaks cleanly without collapsing normal paragraph gaps */
-      .clinical-summary-html br {
-        margin: 2px 0 !important;
-      }
-
-      /* Handle generic lines and spacing */
-      .clinical-summary-html hr {
-        border: none !important;
-        height: 1px !important;
-        background-color: var(--mantine-color-default-border, #dee2e6) !important;
-        margin: 10px 0 !important;
-      }
-
-      [data-mantine-color-scheme="dark"] .clinical-summary-html hr {
-        background-color: var(--mantine-color-dark-4, #373a40) !important;
-      }
-
-      /* Ensure clear text and bold labels in dark/light mode */
-      .clinical-summary-html b, .clinical-summary-html strong {
-        color: var(--mantine-color-text) !important;
-      }
-
-      [data-mantine-color-scheme="dark"] .clinical-summary-html b, 
-      [data-mantine-color-scheme="dark"] .clinical-summary-html strong {
-        color: var(--mantine-color-dark-0, #c1c2c5) !important;
-      }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>
