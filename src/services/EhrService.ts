@@ -51,7 +51,7 @@ class EhrService {
     const { hostUrl } = this.settings;
     const cleanHost = hostUrl.replace(/\/$/, "");
     return ky.create({
-      prefix: `${cleanHost}/SCMS/web/app.php`,
+      prefixUrl: `${cleanHost}/SCMS/web/app.php`,
       timeout: REQUEST_TIMEOUT,
       retry: {
         limit: MAX_RETRIES,
@@ -101,7 +101,7 @@ class EhrService {
     let searchToDate = "";
     if (year > 0) {
       searchFromDate = `${year}-01-01`;
-      searchToDate = `${year}-12-31`;
+      searchToDate = `${year + 1}-01-05`; // Full 1-Year Calendar search (370 days max)
     } else {
       searchFromDate = dayjs().subtract(5, "year").format("YYYY-MM-DD");
       searchToDate = dayjs().add(1, "year").format("YYYY-MM-DD");
@@ -113,7 +113,7 @@ class EhrService {
       targetSiteId = branchMatch[1].toUpperCase() === "MK" ? 10 : 11;
     }
 
-    const makeBody = (sid: number) => ({
+    const makeBody = (sid: number, enc: string = candidate, from: string = searchFromDate, to: string = searchToDate) => ({
       customerid: customerId,
       siteid: sid,
       firstname: "",
@@ -125,8 +125,8 @@ class EhrService {
       offset: 0,
       physicianid: null,
       is_nursing: "1",
-      appointmentfromdate: searchFromDate,
-      appointmenttodate: searchToDate,
+      appointmentfromdate: from,
+      appointmenttodate: to,
       appointment_statudid: null,
       lastname: "",
       pat_mpi2: "",
@@ -139,7 +139,7 @@ class EhrService {
       insuranceType: null,
       groupByApntStatus: 1,
       timeOrderBy: 1,
-      displayEncounterConfigno: candidate,
+      displayEncounterConfigno: enc,
       ceedStatusId: null,
     });
 
@@ -175,6 +175,53 @@ class EhrService {
       }
     }
 
+    let targetEncounter = candidate;
+    if (matches.length === 0 && year > 0) {
+      const prevYear = year - 1;
+      const prevFromDate = `${prevYear}-01-01`;
+      const prevToDate = `${prevYear + 1}-01-05`;
+      const substitutedEncounter = candidate.replace(new RegExp(`/${year}/`, "i"), `/${prevYear}/`);
+
+      console.log(
+        `[EhrService] [Previous Year Fallback] Zero matches for ${candidate}. Swapping year and querying ${substitutedEncounter} in [${prevFromDate} to ${prevToDate}]...`,
+      );
+
+      try {
+        result = await this.ehrFetchWithRetry(
+          EHR_ENDPOINTS.nursingSearch,
+          makeBody(targetSiteId, substitutedEncounter, prevFromDate, prevToDate),
+        );
+        let fallbackMatches = result?.body?.Data || [];
+        if (fallbackMatches.length > 0) {
+          matches = fallbackMatches;
+          targetEncounter = substitutedEncounter;
+          console.log(
+            `[EhrService] Found matches for substituted encounter: ${substitutedEncounter}`,
+          );
+        } else if (targetSiteId === 10 || targetSiteId === 11) {
+          const fallbackSiteId = targetSiteId === 11 ? 10 : 11;
+          console.log(
+            `[EhrService] Substituted year fallback zero matches on primary site. Retrying on fallback site ${fallbackSiteId}...`,
+          );
+          result = await this.ehrFetchWithRetry(
+            EHR_ENDPOINTS.nursingSearch,
+            makeBody(fallbackSiteId, substitutedEncounter, prevFromDate, prevToDate),
+          );
+          const fallbackMatchesAlt = result?.body?.Data || [];
+          if (fallbackMatchesAlt.length > 0) {
+            matches = fallbackMatchesAlt;
+            targetEncounter = substitutedEncounter;
+            targetSiteId = fallbackSiteId;
+            console.log(
+              `[EhrService] Found matches for substituted encounter on fallback site ${fallbackSiteId}`,
+            );
+          }
+        }
+      } catch (err: any) {
+        console.warn("[EhrService] Previous year fallback failed:", err.message);
+      }
+    }
+
     if (matches.length === 0) {
       throw new Error(`No encounters matching "${encounterNo}" found`);
     }
@@ -185,9 +232,9 @@ class EhrService {
           row.display_encounter_configno || "",
         ).toUpperCase();
         return (
-          confNo === candidate ||
+          confNo === targetEncounter ||
           confNo.endsWith(suffix) ||
-          candidate.endsWith(confNo)
+          targetEncounter.endsWith(confNo)
         );
       }) || matches[0];
 
