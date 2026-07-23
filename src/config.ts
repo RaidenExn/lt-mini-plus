@@ -19,11 +19,13 @@ export const DEFAULT_SETTINGS: EhrSettings = {
 
 export const EHR_ENDPOINTS = {
   nursingSearch: "out/patient/op/nursing/search/get",
+  rcmCasesSearch: "claim/all/cases/get",
   summaryPreview: "outpatient/summary/preview/get",
   uploadedImages: "patient/encounter/uploaded/image/item/get",
   allEncounters: "apmgnt/outpatient/all/encounter/get",
   authorizationDetails: "op/nursing/patient/autherization/details/get",
   remittanceHistory: "claim/remittance/advice/history/get",
+  insuranceDetails: "claim/insurance/details/replicate/get",
   diseaseget: "tb/patient/diseaseget",
 
   // PDF summary print endpoint route builder

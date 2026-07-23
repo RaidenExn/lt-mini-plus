@@ -1,13 +1,13 @@
 import {
-  Stack,
   Group,
   Text,
   Tooltip,
   Button,
   Box,
   ScrollArea,
+  Card,
 } from "@mantine/core";
-import { FileText, ExternalLink } from "lucide-react";
+import { ExternalLink, FileText } from "lucide-react";
 
 interface ClinicalSummaryProps {
   encounterData: {
@@ -34,6 +34,12 @@ export function ClinicalSummary({
       .replace(/<body[^>]*>/gi, "")
       .replace(/<\/body>/gi, "")
       .replace(/<\/html>/gi, "");
+
+    // Trim leading breaks, empty paragraphs, and whitespace from EMR html
+    clean = clean.replace(
+      /^(?:\s*<br\s*\/?>|\s*<p>&nbsp;<\/p>|\s*<p>\s*<\/p>|\s*<div>\s*<br\s*\/?>\s*<\/div>)+/gi,
+      "",
+    );
 
     // Convert spacing divs into standard unified block spacers
     clean = clean.replace(
@@ -70,7 +76,13 @@ export function ClinicalSummary({
   }
 
   return (
-    <Stack gap={0} flex={1} h="100%">
+    <Card
+      withBorder
+      radius="md"
+      p={0}
+      h="100%"
+      style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+    >
       {/* Dynamic inline styles mapped completely through native Mantine CSS tokens */}
       <style
         dangerouslySetInnerHTML={{
@@ -79,22 +91,27 @@ export function ClinicalSummary({
           color-scheme: light dark;
           font-family: var(--mantine-font-family), sans-serif !important;
           color: var(--mantine-color-text) !important;
-          line-height: 1.5 !important;
+          line-height: 1.4 !important;
           font-size: 12.5px !important;
+        }
+
+        .clinical-summary-html > *:first-child {
+          margin-top: 0 !important;
+          padding-top: 0 !important;
         }
         
         .clinical-summary-html table[bgcolor] {
-          background-color: var(--mantine-color-gray-1, #f1f3f5) !important;
-          border-left: 4px solid var(--mantine-color-orange-filled, #e8590c) !important;
+          background-color: var(--mantine-color-gray-1) !important;
+          border-left: 4px solid var(--mantine-color-primary) !important;
           width: 100% !important;
-          margin-top: 14px !important;
-          margin-bottom: 8px !important;
+          margin-top: 8px !important;
+          margin-bottom: 6px !important;
           border-collapse: separate !important;
           border-radius: 0 4px 4px 0 !important;
         }
 
         .clinical-summary-html table[bgcolor] td {
-          padding: 6px 12px !important;
+          padding: 4px 10px !important;
           font-size: 11px !important;
           font-weight: 800 !important;
           letter-spacing: 0.04em !important;
@@ -104,31 +121,31 @@ export function ClinicalSummary({
 
         [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] {
           background-color: rgba(255, 255, 255, 0.05) !important;
-          border-left: 4px solid var(--mantine-color-orange-5, #f08c3a) !important;
+          border-left: 4px solid var(--mantine-color-primary) !important;
         }
 
         [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] td {
-          color: var(--mantine-color-dark-0, #c1c2c5) !important;
+          color: var(--mantine-color-dark-0) !important;
         }
 
         .clinical-section-title {
           display: block !important;
-          margin-top: 10px !important;
-          margin-bottom: 4px !important;
+          margin-top: 8px !important;
+          margin-bottom: 2px !important;
           font-weight: 700 !important;
           font-size: 11.5px !important;
           letter-spacing: 0.02em !important;
           text-transform: uppercase !important;
-          color: var(--mantine-color-orange-filled, #e8590c) !important;
+          color: var(--mantine-color-primary) !important;
         }
 
         [data-mantine-color-scheme="dark"] .clinical-section-title {
-          color: var(--mantine-color-orange-4, #ff922b) !important;
+          color: var(--mantine-color-primary) !important;
         }
 
         .clinical-line-break {
           display: block !important;
-          height: 6px !important;
+          height: 4px !important;
           margin: 0 !important;
           padding: 0 !important;
         }
@@ -138,18 +155,18 @@ export function ClinicalSummary({
         }
 
         .clinical-summary-html br {
-          margin: 2px 0 !important;
+          margin: 1px 0 !important;
         }
 
         .clinical-summary-html hr {
           border: none !important;
           height: 1px !important;
-          background-color: var(--mantine-color-default-border, #dee2e6) !important;
-          margin: 10px 0 !important;
+          background-color: var(--mantine-color-default-border) !important;
+          margin: 4px 0 !important;
         }
 
         [data-mantine-color-scheme="dark"] .clinical-summary-html hr {
-          background-color: var(--mantine-color-dark-4, #373a40) !important;
+          background-color: var(--mantine-color-dark-4) !important;
         }
 
         .clinical-summary-html b, .clinical-summary-html strong {
@@ -158,30 +175,35 @@ export function ClinicalSummary({
 
         [data-mantine-color-scheme="dark"] .clinical-summary-html b, 
         [data-mantine-color-scheme="dark"] .clinical-summary-html strong {
-          color: var(--mantine-color-dark-0, #c1c2c5) !important;
+          color: var(--mantine-color-dark-0) !important;
         }
       `,
         }}
       />
 
+      {/* Card Header matching other cards with Open PDF button inline */}
       <Group
-        px="md"
-        py="xs"
-        bd="1px solid var(--mantine-color-border)"
-        bg="var(--mantine-color-default-hover)"
         justify="space-between"
         align="center"
+        gap="xs"
+        px="md"
+        pt="md"
+        pb="xs"
+        style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
       >
         <Group gap="xs">
           <FileText size={14} color="orange" />
           <Text size="xs" fw={800}>
-            CLINICAL SUMMARY DOCUMENT
+            CLINICAL SUMMARY
           </Text>
         </Group>
+
         <Tooltip
           label="Open direct printable PDF summary"
           openDelay={0}
           closeDelay={0}
+          withinPortal
+          zIndex={3000}
         >
           <Button
             size="xxs"
@@ -201,20 +223,23 @@ export function ClinicalSummary({
         </Tooltip>
       </Group>
 
-      <Box flex={1} style={{ overflow: "hidden" }}>
-        <ScrollArea h="100%" p="md">
-          <div
-            className="clinical-summary-html"
-            style={{
-              color: "var(--mantine-color-text)",
-              lineHeight: 1.5,
-            }}
-            dangerouslySetInnerHTML={{
-              __html: processSummaryHtml(encounterData.summaryHtml),
-            }}
-          />
+      {/* Main Scrollable Content Area flush to the card's right border */}
+      <Box flex={1} style={{ overflow: "hidden", minHeight: 0 }}>
+        <ScrollArea h="100%" type="auto">
+          <Box p="md" pt="xs">
+            <div
+              className="clinical-summary-html"
+              style={{
+                color: "var(--mantine-color-text)",
+                lineHeight: 1.4,
+              }}
+              dangerouslySetInnerHTML={{
+                __html: processSummaryHtml(encounterData.summaryHtml),
+              }}
+            />
+          </Box>
         </ScrollArea>
       </Box>
-    </Stack>
+    </Card>
   );
 }

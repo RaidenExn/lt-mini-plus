@@ -1,28 +1,108 @@
 import { create } from "zustand";
 import { dbService, CacheMetadata } from "../services/BrowserDbService";
 
+const TAB_SUFFIXES = ["/overview", "/activities", "/logs"];
+
+export const getTabFromUrl = (): string => {
+  if (typeof window === "undefined") return "overview";
+  const path = window.location.pathname.toLowerCase();
+  const hash = window.location.hash.toLowerCase().replace("#", "");
+
+  if (path.endsWith("/activities") || hash === "activities") return "activities";
+  if (path.endsWith("/logs") || hash === "logs") return "logs";
+  if (path.endsWith("/overview") || hash === "overview") return "overview";
+
+  return "overview";
+};
+
+export const updateUrlForTab = (tab: string) => {
+  if (typeof window === "undefined") return;
+  const currentPath = window.location.pathname;
+
+  let basePath = currentPath;
+  TAB_SUFFIXES.forEach((suffix) => {
+    if (basePath.toLowerCase().endsWith(suffix)) {
+      basePath = basePath.slice(0, -suffix.length);
+    }
+  });
+
+  if (basePath === "/" || basePath === "") {
+    basePath = "/";
+  } else if (basePath.endsWith("/")) {
+    basePath = basePath.slice(0, -1);
+  }
+
+  const newPath = basePath === "/" ? `/${tab}` : `${basePath}/${tab}`;
+
+  if (window.location.pathname !== newPath) {
+    window.history.pushState({ tab }, "", newPath + window.location.search + window.location.hash);
+  }
+};
+
+const getInitialPrimaryColor = (): string => {
+  if (typeof window === "undefined") return "orange";
+  return localStorage.getItem("portal_accent_color") || "orange";
+};
+
+const getInitialShowLogsTab = (): boolean => {
+  if (typeof window === "undefined") return true;
+  return localStorage.getItem("portal_show_logs_tab") !== "false";
+};
+
 interface AppState {
   searchQuery: string;
   popoverOpened: boolean;
   showSettings: boolean;
+  activeTab: string;
   cachedList: CacheMetadata[];
+  primaryColor: string;
+  showLogsTab: boolean;
   setSearchQuery: (query: string) => void;
   setPopoverOpened: (opened: boolean) => void;
   setShowSettings: (opened: boolean) => void;
+  setActiveTab: (tab: string, skipUrlUpdate?: boolean) => void;
+  setPrimaryColor: (color: string) => void;
+  setShowLogsTab: (show: boolean) => void;
   loadCachedList: () => Promise<void>;
   removeCachedItem: (encounterNo: string) => Promise<void>;
   clearAllCache: () => Promise<void>;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>((set: any, get: any) => ({
   searchQuery: "",
   popoverOpened: false,
   showSettings: false,
+  activeTab: getTabFromUrl(),
   cachedList: [],
+  primaryColor: getInitialPrimaryColor(),
+  showLogsTab: getInitialShowLogsTab(),
 
-  setSearchQuery: (query) => set({ searchQuery: query }),
-  setPopoverOpened: (opened) => set({ popoverOpened: opened }),
-  setShowSettings: (opened) => set({ showSettings: opened }),
+  setSearchQuery: (query: string) => set({ searchQuery: query }),
+  setPopoverOpened: (opened: boolean) => set({ popoverOpened: opened }),
+  setShowSettings: (opened: boolean) => set({ showSettings: opened }),
+  setActiveTab: (tab: string, skipUrlUpdate = false) => {
+    if (!skipUrlUpdate) {
+      updateUrlForTab(tab);
+    }
+    set({ activeTab: tab });
+  },
+
+  setPrimaryColor: (color: string) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("portal_accent_color", color);
+    }
+    set({ primaryColor: color });
+  },
+
+  setShowLogsTab: (show: boolean) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("portal_show_logs_tab", String(show));
+    }
+    if (!show && get().activeTab === "logs") {
+      get().setActiveTab("overview");
+    }
+    set({ showLogsTab: show });
+  },
 
   loadCachedList: async () => {
     try {
@@ -33,7 +113,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  removeCachedItem: async (encounterNo) => {
+  removeCachedItem: async (encounterNo: string) => {
     try {
       await dbService.removeEncounter(encounterNo);
       await get().loadCachedList();

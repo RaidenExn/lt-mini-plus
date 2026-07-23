@@ -66,7 +66,6 @@ export function LabResults({ attachments, openPdfInNewTab }: LabResultsProps) {
                       truncate="end"
                       fw={600}
                       maw={{ base: 180, xs: 220, sm: 300 }}
-                      title={item.name}
                       fz="xs"
                     >
                       {item.name}
@@ -78,6 +77,8 @@ export function LabResults({ attachments, openPdfInNewTab }: LabResultsProps) {
                         label="Open report document"
                         openDelay={0}
                         closeDelay={0}
+                        withinPortal
+                        zIndex={3000}
                       >
                         <Button
                           size="xxs"

@@ -51,7 +51,7 @@ class EhrService {
     const { hostUrl } = this.settings;
     const cleanHost = hostUrl.replace(/\/$/, "");
     return ky.create({
-      prefixUrl: `${cleanHost}/SCMS/web/app.php`,
+      prefix: `${cleanHost}/SCMS/web/app.php`,
       timeout: REQUEST_TIMEOUT,
       retry: {
         limit: MAX_RETRIES,
@@ -97,23 +97,34 @@ class EhrService {
     const suffix = this.extractSuffix(candidate);
     const year = this.extractYear(candidate);
 
+    const candidates = Array.from(
+      new Set([candidate, `ENC-${suffix}`, suffix].filter(Boolean)),
+    );
+
     let searchFromDate = "";
     let searchToDate = "";
     if (year > 0) {
       searchFromDate = `${year}-01-01`;
-      searchToDate = `${year + 1}-01-05`; // Full 1-Year Calendar search (370 days max)
+      searchToDate = `${year + 1}-01-05`; // Full 1-Year Calendar search
     } else {
       searchFromDate = dayjs().subtract(5, "year").format("YYYY-MM-DD");
       searchToDate = dayjs().add(1, "year").format("YYYY-MM-DD");
     }
 
-    let targetSiteId = this.settings.siteId;
+    let primarySiteIds = [this.settings.siteId];
     const branchMatch = candidate.match(/^(MK|BJ)/i);
     if (branchMatch) {
-      targetSiteId = branchMatch[1].toUpperCase() === "MK" ? 10 : 11;
+      const branch = branchMatch[1].toUpperCase();
+      primarySiteIds = branch === "MK" ? [10] : [11, 9];
     }
+    const allSiteIds = [10, 11, 9];
 
-    const makeBody = (sid: number, enc: string = candidate, from: string = searchFromDate, to: string = searchToDate) => ({
+    const makeNursingBody = (
+      sid: number,
+      enc: string,
+      from: string,
+      to: string,
+    ) => ({
       customerid: customerId,
       siteid: sid,
       firstname: "",
@@ -143,83 +154,190 @@ class EhrService {
       ceedStatusId: null,
     });
 
-    console.log(
-      `[EhrService] Querying site ${targetSiteId} for "${candidate}" (${searchFromDate} to ${searchToDate})`,
-    );
-    let result = await this.ehrFetchWithRetry(
-      EHR_ENDPOINTS.nursingSearch,
-      makeBody(targetSiteId),
-    );
-    let matches = result?.body?.Data || [];
+    const makeRcmBody = (
+      sid: number,
+      enc: string,
+      from: string,
+      to: string,
+    ) => ({
+      costumerId: customerId,
+      customerid: customerId,
+      siteId: sid,
+      siteid: sid,
+      displayEncounterConfigno: enc,
+      encId: enc,
+      encStartDate: from,
+      encEndDate: to,
+      appointmentfromdate: from,
+      appointmenttodate: to,
+      offset: 1,
+      no_of_rec: 200,
+      isRaQueue: 1,
+      patName: "",
+      invoiceNo: "",
+      paymentReference: "",
+      claimIdPayer: "",
+      mpi2: "",
+    });
 
-    if (matches.length === 0 && (targetSiteId === 10 || targetSiteId === 11)) {
-      const fallbackSiteId = targetSiteId === 11 ? 10 : 11;
-      console.log(
-        `[EhrService] Zero matches, fallback to site ${fallbackSiteId}`,
-      );
-      try {
-        result = await this.ehrFetchWithRetry(
-          EHR_ENDPOINTS.nursingSearch,
-          makeBody(fallbackSiteId),
-        );
-        const fallbackMatches = result?.body?.Data || [];
-        if (fallbackMatches.length > 0) {
-          matches = fallbackMatches;
-          targetSiteId = fallbackSiteId;
-          console.log(
-            `[EhrService] Found matches on fallback site ${fallbackSiteId}`,
+    const querySites = async (
+      siteIds: number[],
+      encCandidates: string[],
+      fromDate: string,
+      toDate: string,
+    ) => {
+      // Step 1: Query Primary Channel (Nursing Search - fast & CORS supported)
+      const nursingTasks: Promise<{ siteId: number; channel: string; rows: any[] }>[] = [];
+
+      for (const sid of siteIds) {
+        for (const enc of encCandidates) {
+          nursingTasks.push(
+            this.ehrFetchWithRetry(
+              EHR_ENDPOINTS.nursingSearch,
+              makeNursingBody(sid, enc, fromDate, toDate),
+            )
+              .then((res) => ({
+                siteId: sid,
+                channel: "nursing",
+                rows: res?.body?.Data || [],
+              }))
+              .catch((err) => {
+                console.warn(
+                  `[EhrService] Nursing search failed site=${sid} enc=${enc}:`,
+                  err.message,
+                );
+                return { siteId: sid, channel: "nursing", rows: [] };
+              }),
           );
         }
-      } catch (err: any) {
-        console.warn("[EhrService] Fallback search failed:", err.message);
       }
+
+      const nursingResults = await Promise.all(nursingTasks);
+      const matchesMap = new Map<string, any>();
+
+      for (const res of nursingResults) {
+        for (const row of res.rows) {
+          const encNo = String(
+            row.display_encounter_configno ||
+              row.encounter_configno ||
+              row.encounter_no ||
+              row.encounterid ||
+              "",
+          ).toUpperCase();
+          const key = encNo || String(row.apnt_id || Math.random());
+          if (!matchesMap.has(key)) {
+            row._site_id = res.siteId;
+            row.display_encounter_configno =
+              row.display_encounter_configno || encNo;
+            matchesMap.set(key, row);
+          }
+        }
+      }
+
+      // Return immediately if nursing search found matches (avoids unnecessary CORS-failing RCM calls)
+      if (matchesMap.size > 0) {
+        return Array.from(matchesMap.values());
+      }
+
+      // Step 2: Fallback to Channel 2 (RCM Cases Search) only if nursing search returned 0 matches
+      const rcmTasks: Promise<{ siteId: number; channel: string; rows: any[] }>[] = [];
+
+      for (const sid of siteIds) {
+        for (const enc of encCandidates) {
+          rcmTasks.push(
+            this.ehrFetchWithRetry(
+              EHR_ENDPOINTS.rcmCasesSearch,
+              makeRcmBody(sid, enc, fromDate, toDate),
+            )
+              .then((res) => ({
+                siteId: sid,
+                channel: "rcm",
+                rows: res?.body?.Data || [],
+              }))
+              .catch((err) => {
+                console.warn(
+                  `[EhrService] RCM case search fallback failed site=${sid} enc=${enc}:`,
+                  err.message,
+                );
+                return { siteId: sid, channel: "rcm", rows: [] };
+              }),
+          );
+        }
+      }
+
+      const rcmResults = await Promise.all(rcmTasks);
+      for (const res of rcmResults) {
+        for (const row of res.rows) {
+          const encNo = String(
+            row.display_encounter_configno ||
+              row.encounter_configno ||
+              row.encounter_no ||
+              row.encounterid ||
+              "",
+          ).toUpperCase();
+          const key = encNo || String(row.apnt_id || Math.random());
+          if (!matchesMap.has(key)) {
+            row._site_id = res.siteId;
+            row.display_encounter_configno =
+              row.display_encounter_configno || encNo;
+            matchesMap.set(key, row);
+          }
+        }
+      }
+
+      return Array.from(matchesMap.values());
+    };
+
+    console.log(
+      `[EhrService] Searching sites [${primarySiteIds.join(",")}] for candidates [${candidates.join(",")}] (${searchFromDate} to ${searchToDate})`,
+    );
+
+    let matches = await querySites(
+      primarySiteIds,
+      candidates,
+      searchFromDate,
+      searchToDate,
+    );
+
+    // Site ID Fallback: Try remaining sites if primary site ID yields 0 matches
+    const remainingSites = allSiteIds.filter(
+      (sid) => !primarySiteIds.includes(sid),
+    );
+    if (matches.length === 0 && remainingSites.length > 0) {
+      console.log(
+        `[EhrService] Zero matches on primary sites [${primarySiteIds.join(",")}]. Trying remaining sites [${remainingSites.join(",")}]...`,
+      );
+      matches = await querySites(
+        remainingSites,
+        candidates,
+        searchFromDate,
+        searchToDate,
+      );
     }
 
+    // Previous Year Fallback
     let targetEncounter = candidate;
     if (matches.length === 0 && year > 0) {
       const prevYear = year - 1;
       const prevFromDate = `${prevYear}-01-01`;
       const prevToDate = `${prevYear + 1}-01-05`;
-      const substitutedEncounter = candidate.replace(new RegExp(`/${year}/`, "i"), `/${prevYear}/`);
-
-      console.log(
-        `[EhrService] [Previous Year Fallback] Zero matches for ${candidate}. Swapping year and querying ${substitutedEncounter} in [${prevFromDate} to ${prevToDate}]...`,
+      const substitutedCandidates = candidates.map((c) =>
+        c.replace(new RegExp(`/${year}/`, "i"), `/${prevYear}/`),
+      );
+      targetEncounter = candidate.replace(
+        new RegExp(`/${year}/`, "i"),
+        `/${prevYear}/`,
       );
 
-      try {
-        result = await this.ehrFetchWithRetry(
-          EHR_ENDPOINTS.nursingSearch,
-          makeBody(targetSiteId, substitutedEncounter, prevFromDate, prevToDate),
-        );
-        let fallbackMatches = result?.body?.Data || [];
-        if (fallbackMatches.length > 0) {
-          matches = fallbackMatches;
-          targetEncounter = substitutedEncounter;
-          console.log(
-            `[EhrService] Found matches for substituted encounter: ${substitutedEncounter}`,
-          );
-        } else if (targetSiteId === 10 || targetSiteId === 11) {
-          const fallbackSiteId = targetSiteId === 11 ? 10 : 11;
-          console.log(
-            `[EhrService] Substituted year fallback zero matches on primary site. Retrying on fallback site ${fallbackSiteId}...`,
-          );
-          result = await this.ehrFetchWithRetry(
-            EHR_ENDPOINTS.nursingSearch,
-            makeBody(fallbackSiteId, substitutedEncounter, prevFromDate, prevToDate),
-          );
-          const fallbackMatchesAlt = result?.body?.Data || [];
-          if (fallbackMatchesAlt.length > 0) {
-            matches = fallbackMatchesAlt;
-            targetEncounter = substitutedEncounter;
-            targetSiteId = fallbackSiteId;
-            console.log(
-              `[EhrService] Found matches for substituted encounter on fallback site ${fallbackSiteId}`,
-            );
-          }
-        }
-      } catch (err: any) {
-        console.warn("[EhrService] Previous year fallback failed:", err.message);
-      }
+      console.log(
+        `[EhrService] [Previous Year Fallback] Zero matches. Swapping year to ${prevYear} across all sites...`,
+      );
+      matches = await querySites(
+        allSiteIds,
+        substitutedCandidates,
+        prevFromDate,
+        prevToDate,
+      );
     }
 
     if (matches.length === 0) {
@@ -229,15 +347,20 @@ class EhrService {
     const selected =
       matches.find((row: any) => {
         const confNo = String(
-          row.display_encounter_configno || "",
+          row.display_encounter_configno ||
+            row.encounter_configno ||
+            row.encounter_no ||
+            "",
         ).toUpperCase();
         return (
           confNo === targetEncounter ||
+          confNo === candidate ||
           confNo.endsWith(suffix) ||
           targetEncounter.endsWith(confNo)
         );
       }) || matches[0];
 
+    const targetSiteId = selected._site_id || primarySiteIds[0];
     selected._site_id = targetSiteId;
     return { selected, matches };
   }
@@ -284,6 +407,7 @@ class EhrService {
       diseaseRes,
       activityRes,
       historyRes,
+      insuranceRes,
     ] = await Promise.all([
       this.ehrFetchWithRetry(EHR_ENDPOINTS.summaryPreview, {
         patientId,
@@ -348,7 +472,67 @@ class EhrService {
         console.error("[EhrService] remittanceHistory error:", err);
         return null;
       }),
+
+      this.ehrFetchWithRetry(EHR_ENDPOINTS.insuranceDetails, {
+        patientId,
+        apntId: null,
+        siteId,
+        customerId: this.settings.customerId,
+        encounterId,
+        isDiscard: 0,
+        hasTopUpCard: 0,
+        primaryInsPolicyId: null,
+      }).catch((err) => {
+        console.error("[EhrService] insuranceDetails error:", err);
+        return null;
+      }),
     ]);
+
+    const insuranceItems = insuranceRes?.body?.Data || [];
+    let matchedIns: any = null;
+    if (Array.isArray(activityRes?.body?.Data)) {
+      for (const row of activityRes.body.Data) {
+        const val = row.patient_insurance_tpa_policy_id || row.patientInsuranceTpaPolicyId;
+        if (val) {
+          matchedIns = insuranceItems.find((i: any) => Number(i.patient_insurance_tpa_policy_id) === Number(val));
+          if (matchedIns) break;
+        }
+      }
+    }
+    if (!matchedIns && selectedRow.insurance_policy_id) {
+      const target = String(selectedRow.insurance_policy_id).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+      if (target) {
+        matchedIns = insuranceItems.find((i: any) => {
+          const p1 = String(i.tpa_policy_id || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          const p2 = String(i.insurance_policy_id || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          return (p1 && p1 === target) || (p2 && p2 === target);
+        });
+      }
+    }
+    if (!matchedIns) {
+      matchedIns = insuranceItems.find((i: any) => i.is_current === 1 || i.is_current_insurence === 1);
+    }
+    if (!matchedIns && selectedRow.rate_card_id) {
+      matchedIns = insuranceItems.find((i: any) => Number(i.rate_card_id) === Number(selectedRow.rate_card_id));
+    }
+    if (!matchedIns && insuranceItems.length > 0) {
+      matchedIns = insuranceItems[0];
+    }
+
+    if (matchedIns) {
+      const cardNo = matchedIns.insurance_policy_id || matchedIns.tpa_policy_id || matchedIns.payer_code || matchedIns.card_no || matchedIns.submitted_member_id;
+      const networkName = matchedIns.ins_plan || matchedIns.ins_plan_code || matchedIns.rate_card_name || matchedIns.network_name;
+      const receiverName = matchedIns.tpa_company_name || matchedIns.tpa_name || matchedIns.receiver_name;
+      const payerName = matchedIns.insurance_company_name || matchedIns.insurance_name || matchedIns.payer_name;
+
+      if (cardNo) {
+        selectedRow.card_no = cardNo;
+        selectedRow.insurance_policy_id = cardNo;
+      }
+      if (networkName) selectedRow.network_name = networkName;
+      if (receiverName) selectedRow.receiver_name = receiverName;
+      if (payerName) selectedRow.payer_name = payerName;
+    }
 
     const summaryHtml =
       summaryRes?.body?.Data?.[0]?.print_summary ||
