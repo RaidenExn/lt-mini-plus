@@ -7,6 +7,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { Zap } from "lucide-react";
+import { derivePriorAuthCode } from "../utils/rcmHelpers";
 
 export interface ActivityItem {
   code?: string;
@@ -224,7 +225,7 @@ export function ActivitiesTable({ activities = [] }: ActivitiesTableProps) {
 
               const actStatus = act.activity_status || act.status || "Completed";
               const raStatus = mapRaStatus(act);
-              const authNo = act.payer_auth_id || act.claimAuthNumber || act.auth_number || "-";
+              const authNo = derivePriorAuthCode(act) || "-";
               const denialCode = act.claim_denial_code || "";
               const remarks = act.refusal_for_auth_reason || act.claim_denial_desc || act.comments || "";
 
