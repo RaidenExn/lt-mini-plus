@@ -16,14 +16,14 @@ import { useAppStore } from "../store/useAppStore";
 import { notifications } from "@mantine/notifications";
 
 export function SettingsModal() {
-  const showSettings = useAppStore((state) => state.showSettings);
-  const setShowSettings = useAppStore((state) => state.setShowSettings);
-  const cachedList = useAppStore((state) => state.cachedList);
-  const removeCachedItem = useAppStore((state) => state.removeCachedItem);
-  const clearAllCache = useAppStore((state) => state.clearAllCache);
+  const showSettings = useAppStore((state: any) => state.showSettings);
+  const setShowSettings = useAppStore((state: any) => state.setShowSettings);
+  const cachedList = useAppStore((state: any) => state.cachedList);
+  const removeCachedItem = useAppStore((state: any) => state.removeCachedItem);
+  const clearAllCache = useAppStore((state: any) => state.clearAllCache);
 
   const totalCacheBytes = useMemo(() => {
-    return cachedList.reduce((sum, item) => sum + (item.sizeBytes || 0), 0);
+    return cachedList.reduce((sum: number, item: any) => sum + (item.sizeBytes || 0), 0);
   }, [cachedList]);
 
   const formatSize = (bytes: number) => {
@@ -132,7 +132,7 @@ export function SettingsModal() {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {cachedList.map((row) => (
+                {cachedList.map((row: any) => (
                   <Table.Tr key={row.encounterNo}>
                     <Table.Td>
                       <Badge

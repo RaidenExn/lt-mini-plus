@@ -37,6 +37,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { ActiveDiagnoses } from "./components/ActiveDiagnoses";
 import { LabResults } from "./components/LabResults";
 import { VisitsTimeline } from "./components/VisitsTimeline";
+import { NavigationTabs } from "./components/NavigationTabs";
 import { useAppStore } from "./store/useAppStore";
 
 const fetchEncounter = async (query: string) => {
@@ -89,6 +90,7 @@ export default function App() {
     setShowSettings,
     cachedList,
     loadCachedList,
+    activeTab,
   } = useAppStore();
 
   const [activeEncounterNo, setActiveEncounterNo] = useState("");
@@ -250,25 +252,12 @@ export default function App() {
   function renderHeader() {
     return (
       <Group justify="space-between" h="100%" px="md" gap="xs">
-        <Group gap="xs">
-          <Database size={18} color="orange" />
-          <Text fw={800} fz="14px" ff="Outfit, var(--mantine-font-family)">
-            lt-mini{" "}
-            <Text span fw={400} fz={11} c="dimmed">
-              v{__APP_VERSION__}
-            </Text>
-          </Text>
-        </Group>
-
-        {encounterData && (
-          <Group gap="md" px="md" h="100%" align="center" visibleFrom="sm">
+        {encounterData ? (
+          <Group gap="md" h="100%" align="center">
             <Text
               fz="xs"
               fw={700}
               c="text"
-              truncate
-              maw={180}
-              title={encounterData.selected?.patient_name || "-"}
             >
               {encounterData.selected?.patient_name || "-"}
             </Text>
@@ -295,19 +284,14 @@ export default function App() {
               fz="xs"
               fw={700}
               c="text"
-              truncate
-              maw={140}
-              title={
-                encounterData.selected?.phy_name ||
-                encounterData.selected?.physician_name ||
-                "N/A"
-              }
             >
               {encounterData.selected?.phy_name ||
                 encounterData.selected?.physician_name ||
                 "N/A"}
             </Text>
           </Group>
+        ) : (
+          <Box />
         )}
 
         <Group gap="xs">
@@ -369,7 +353,7 @@ export default function App() {
                   >
                     RECENT ENCOUNTERS
                   </Text>
-                  {cachedList.map((item) => (
+                  {cachedList.map((item: any) => (
                     <Box
                       key={item.encounterNo}
                       onClick={() => {
@@ -502,6 +486,8 @@ export default function App() {
           display="flex"
           style={{ overflow: "hidden", flexDirection: "column" }}
         >
+          <NavigationTabs />
+
           {encounterData && (
             <Box
               hiddenFrom="sm"
@@ -535,7 +521,7 @@ export default function App() {
             </Box>
           )}
 
-          {!encounterData ? (
+          {!encounterData || activeTab === "activities" ? (
             renderPlaceholder()
           ) : (
             <Flex

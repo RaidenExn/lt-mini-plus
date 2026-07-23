@@ -5,24 +5,28 @@ interface AppState {
   searchQuery: string;
   popoverOpened: boolean;
   showSettings: boolean;
+  activeTab: string;
   cachedList: CacheMetadata[];
   setSearchQuery: (query: string) => void;
   setPopoverOpened: (opened: boolean) => void;
   setShowSettings: (opened: boolean) => void;
+  setActiveTab: (tab: string) => void;
   loadCachedList: () => Promise<void>;
   removeCachedItem: (encounterNo: string) => Promise<void>;
   clearAllCache: () => Promise<void>;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>((set: any, get: any) => ({
   searchQuery: "",
   popoverOpened: false,
   showSettings: false,
+  activeTab: "overview",
   cachedList: [],
 
-  setSearchQuery: (query) => set({ searchQuery: query }),
-  setPopoverOpened: (opened) => set({ popoverOpened: opened }),
-  setShowSettings: (opened) => set({ showSettings: opened }),
+  setSearchQuery: (query: string) => set({ searchQuery: query }),
+  setPopoverOpened: (opened: boolean) => set({ popoverOpened: opened }),
+  setShowSettings: (opened: boolean) => set({ showSettings: opened }),
+  setActiveTab: (tab: string) => set({ activeTab: tab }),
 
   loadCachedList: async () => {
     try {
@@ -33,7 +37,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  removeCachedItem: async (encounterNo) => {
+  removeCachedItem: async (encounterNo: string) => {
     try {
       await dbService.removeEncounter(encounterNo);
       await get().loadCachedList();

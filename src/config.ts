@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: EhrSettings = {
 
 export const EHR_ENDPOINTS = {
   nursingSearch: "out/patient/op/nursing/search/get",
+  rcmCasesSearch: "claim/all/cases/get",
   summaryPreview: "outpatient/summary/preview/get",
   uploadedImages: "patient/encounter/uploaded/image/item/get",
   allEncounters: "apmgnt/outpatient/all/encounter/get",
