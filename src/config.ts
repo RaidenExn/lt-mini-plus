@@ -25,6 +25,7 @@ export const EHR_ENDPOINTS = {
   allEncounters: "apmgnt/outpatient/all/encounter/get",
   authorizationDetails: "op/nursing/patient/autherization/details/get",
   remittanceHistory: "claim/remittance/advice/history/get",
+  insuranceDetails: "claim/insurance/details/replicate/get",
   diseaseget: "tb/patient/diseaseget",
 
   // PDF summary print endpoint route builder

@@ -160,13 +160,24 @@ class EhrService {
       from: string,
       to: string,
     ) => ({
+      costumerId: customerId,
       customerid: customerId,
+      siteId: sid,
       siteid: sid,
       displayEncounterConfigno: enc,
+      encId: enc,
+      encStartDate: from,
+      encEndDate: to,
       appointmentfromdate: from,
       appointmenttodate: to,
-      offset: 0,
+      offset: 1,
       no_of_rec: 200,
+      isRaQueue: 1,
+      patName: "",
+      invoiceNo: "",
+      paymentReference: "",
+      claimIdPayer: "",
+      mpi2: "",
     });
 
     const querySites = async (
@@ -175,13 +186,12 @@ class EhrService {
       fromDate: string,
       toDate: string,
     ) => {
-      const tasks: Promise<{ siteId: number; channel: string; rows: any[] }>[] =
-        [];
+      // Step 1: Query Primary Channel (Nursing Search - fast & CORS supported)
+      const nursingTasks: Promise<{ siteId: number; channel: string; rows: any[] }>[] = [];
 
       for (const sid of siteIds) {
         for (const enc of encCandidates) {
-          // Channel 1: Nursing Search
-          tasks.push(
+          nursingTasks.push(
             this.ehrFetchWithRetry(
               EHR_ENDPOINTS.nursingSearch,
               makeNursingBody(sid, enc, fromDate, toDate),
@@ -199,9 +209,42 @@ class EhrService {
                 return { siteId: sid, channel: "nursing", rows: [] };
               }),
           );
+        }
+      }
 
-          // Channel 2: RCM Cases Search
-          tasks.push(
+      const nursingResults = await Promise.all(nursingTasks);
+      const matchesMap = new Map<string, any>();
+
+      for (const res of nursingResults) {
+        for (const row of res.rows) {
+          const encNo = String(
+            row.display_encounter_configno ||
+              row.encounter_configno ||
+              row.encounter_no ||
+              row.encounterid ||
+              "",
+          ).toUpperCase();
+          const key = encNo || String(row.apnt_id || Math.random());
+          if (!matchesMap.has(key)) {
+            row._site_id = res.siteId;
+            row.display_encounter_configno =
+              row.display_encounter_configno || encNo;
+            matchesMap.set(key, row);
+          }
+        }
+      }
+
+      // Return immediately if nursing search found matches (avoids unnecessary CORS-failing RCM calls)
+      if (matchesMap.size > 0) {
+        return Array.from(matchesMap.values());
+      }
+
+      // Step 2: Fallback to Channel 2 (RCM Cases Search) only if nursing search returned 0 matches
+      const rcmTasks: Promise<{ siteId: number; channel: string; rows: any[] }>[] = [];
+
+      for (const sid of siteIds) {
+        for (const enc of encCandidates) {
+          rcmTasks.push(
             this.ehrFetchWithRetry(
               EHR_ENDPOINTS.rcmCasesSearch,
               makeRcmBody(sid, enc, fromDate, toDate),
@@ -213,7 +256,7 @@ class EhrService {
               }))
               .catch((err) => {
                 console.warn(
-                  `[EhrService] RCM case search failed site=${sid} enc=${enc}:`,
+                  `[EhrService] RCM case search fallback failed site=${sid} enc=${enc}:`,
                   err.message,
                 );
                 return { siteId: sid, channel: "rcm", rows: [] };
@@ -222,10 +265,8 @@ class EhrService {
         }
       }
 
-      const results = await Promise.all(tasks);
-      const matchesMap = new Map<string, any>();
-
-      for (const res of results) {
+      const rcmResults = await Promise.all(rcmTasks);
+      for (const res of rcmResults) {
         for (const row of res.rows) {
           const encNo = String(
             row.display_encounter_configno ||
@@ -366,6 +407,7 @@ class EhrService {
       diseaseRes,
       activityRes,
       historyRes,
+      insuranceRes,
     ] = await Promise.all([
       this.ehrFetchWithRetry(EHR_ENDPOINTS.summaryPreview, {
         patientId,
@@ -430,7 +472,67 @@ class EhrService {
         console.error("[EhrService] remittanceHistory error:", err);
         return null;
       }),
+
+      this.ehrFetchWithRetry(EHR_ENDPOINTS.insuranceDetails, {
+        patientId,
+        apntId: null,
+        siteId,
+        customerId: this.settings.customerId,
+        encounterId,
+        isDiscard: 0,
+        hasTopUpCard: 0,
+        primaryInsPolicyId: null,
+      }).catch((err) => {
+        console.error("[EhrService] insuranceDetails error:", err);
+        return null;
+      }),
     ]);
+
+    const insuranceItems = insuranceRes?.body?.Data || [];
+    let matchedIns: any = null;
+    if (Array.isArray(activityRes?.body?.Data)) {
+      for (const row of activityRes.body.Data) {
+        const val = row.patient_insurance_tpa_policy_id || row.patientInsuranceTpaPolicyId;
+        if (val) {
+          matchedIns = insuranceItems.find((i: any) => Number(i.patient_insurance_tpa_policy_id) === Number(val));
+          if (matchedIns) break;
+        }
+      }
+    }
+    if (!matchedIns && selectedRow.insurance_policy_id) {
+      const target = String(selectedRow.insurance_policy_id).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+      if (target) {
+        matchedIns = insuranceItems.find((i: any) => {
+          const p1 = String(i.tpa_policy_id || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          const p2 = String(i.insurance_policy_id || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          return (p1 && p1 === target) || (p2 && p2 === target);
+        });
+      }
+    }
+    if (!matchedIns) {
+      matchedIns = insuranceItems.find((i: any) => i.is_current === 1 || i.is_current_insurence === 1);
+    }
+    if (!matchedIns && selectedRow.rate_card_id) {
+      matchedIns = insuranceItems.find((i: any) => Number(i.rate_card_id) === Number(selectedRow.rate_card_id));
+    }
+    if (!matchedIns && insuranceItems.length > 0) {
+      matchedIns = insuranceItems[0];
+    }
+
+    if (matchedIns) {
+      const cardNo = matchedIns.insurance_policy_id || matchedIns.tpa_policy_id || matchedIns.payer_code || matchedIns.card_no || matchedIns.submitted_member_id;
+      const networkName = matchedIns.ins_plan || matchedIns.ins_plan_code || matchedIns.rate_card_name || matchedIns.network_name;
+      const receiverName = matchedIns.tpa_company_name || matchedIns.tpa_name || matchedIns.receiver_name;
+      const payerName = matchedIns.insurance_company_name || matchedIns.insurance_name || matchedIns.payer_name;
+
+      if (cardNo) {
+        selectedRow.card_no = cardNo;
+        selectedRow.insurance_policy_id = cardNo;
+      }
+      if (networkName) selectedRow.network_name = networkName;
+      if (receiverName) selectedRow.receiver_name = receiverName;
+      if (payerName) selectedRow.payer_name = payerName;
+    }
 
     const summaryHtml =
       summaryRes?.body?.Data?.[0]?.print_summary ||

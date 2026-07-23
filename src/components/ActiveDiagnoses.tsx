@@ -35,9 +35,11 @@ export function ActiveDiagnoses({ diagnoses }: ActiveDiagnosesProps) {
           <Table verticalSpacing="xs" highlightOnHover fz="xs">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th style={{ width: 60 }}>Type</Table.Th>
-                <Table.Th>Description</Table.Th>
-                <Table.Th ta="right">ICD-10</Table.Th>
+                <Table.Th style={{ width: 90, fontWeight: 800 }}>ICD-10</Table.Th>
+                <Table.Th style={{ fontWeight: 800 }}>Description</Table.Th>
+                <Table.Th ta="right" style={{ width: 60, fontWeight: 800 }}>
+                  Type
+                </Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -45,7 +47,18 @@ export function ActiveDiagnoses({ diagnoses }: ActiveDiagnosesProps) {
                 const isPrimary = diag.type === "Primary";
                 return (
                   <Table.Tr key={diag.code + idx}>
-                    <Table.Td>
+                    <Table.Td
+                      fw={700}
+                      style={{
+                        fontFamily: "var(--mantine-font-family-monospace)",
+                      }}
+                    >
+                      {diag.code}
+                    </Table.Td>
+                    <Table.Td style={{ fontSize: "11.5px" }}>
+                      {diag.desc}
+                    </Table.Td>
+                    <Table.Td ta="right">
                       <Badge
                         size="xs"
                         color={isPrimary ? "orange" : "gray"}
@@ -53,17 +66,6 @@ export function ActiveDiagnoses({ diagnoses }: ActiveDiagnosesProps) {
                       >
                         {isPrimary ? "pdx" : "sdx"}
                       </Badge>
-                    </Table.Td>
-                    <Table.Td fw={700} c="text" style={{ fontSize: "11.5px" }}>
-                      {diag.desc}
-                    </Table.Td>
-                    <Table.Td
-                      ta="right"
-                      style={{
-                        fontFamily: "var(--mantine-font-family-monospace)",
-                      }}
-                    >
-                      {diag.code}
                     </Table.Td>
                   </Table.Tr>
                 );
