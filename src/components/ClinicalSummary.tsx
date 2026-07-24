@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack } from '@mantine/core'
-import { ExternalLink, FileText } from 'lucide-react'
+import { ExternalLink, FileText, Printer } from 'lucide-react'
 import { AppCard } from './common/AppCard'
 import { useThemeStore } from '../theme'
 
@@ -206,9 +206,135 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
     }
   }
 
+  const handlePrintSummaryUi = () => {
+    if (!parsed) return
+
+    const patientName = parsed.metadata.find((m) => m.label.toUpperCase().includes('NAME'))?.value || 'Patient'
+    const mpi = parsed.metadata.find((m) => m.label.toUpperCase().includes('MPI'))?.value || ''
+
+    const printWindowHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Clinical Summary - ${patientName} ${mpi ? `(${mpi})` : ''}</title>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #111;
+      background: #fff;
+      margin: 0;
+      padding: 0;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .header-title {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 2px solid #f59f00;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      color: #333;
+    }
+    .meta-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 4px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+    .meta-item { flex: 1 1 140px; }
+    .meta-label { font-size: 8px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: 0.04em; }
+    .meta-val { font-size: 10px; font-weight: 700; color: #111; margin-top: 1px; }
+    .cat-card {
+      border: 1px solid #e9ecef;
+      border-left: 4px solid #f59f00;
+      border-radius: 4px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      page-break-inside: avoid;
+    }
+    .cat-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #d9480f;
+      letter-spacing: 0.03em;
+      margin-bottom: 6px;
+    }
+    .field-box { margin-bottom: 6px; }
+    .field-label { font-size: 9px; font-weight: 700; color: #666; text-transform: uppercase; margin-bottom: 1px; }
+    .field-content { font-size: 10.5px; white-space: pre-wrap; color: #222; }
+  </style>
+</head>
+<body>
+  <div class="header-title">Clinical Summary</div>
+  ${
+    parsed.metadata.length > 0
+      ? `<div class="meta-grid">
+    ${parsed.metadata
+      .map(
+        (m) => `<div class="meta-item">
+      <div class="meta-label">${m.label}</div>
+      <div class="meta-val">${m.value || '-'}</div>
+    </div>`
+      )
+      .join('')}
+  </div>`
+      : ''
+  }
+  ${parsed.categories
+    .map(
+      (cat) => `<div class="cat-card">
+    <div class="cat-title">${cat.title}</div>
+    ${cat.fields
+      .map(
+        (f) => `<div class="field-box">
+      ${f.label ? `<div class="field-label">${f.label}</div>` : ''}
+      <div class="field-content">${f.content}</div>
+    </div>`
+      )
+      .join('')}
+  </div>`
+    )
+    .join('')}
+</body>
+</html>`
+
+    const iframe = document.createElement('iframe')
+    iframe.style.position = 'fixed'
+    iframe.style.right = '0'
+    iframe.style.bottom = '0'
+    iframe.style.width = '0'
+    iframe.style.height = '0'
+    iframe.style.border = '0'
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (doc) {
+      doc.open()
+      doc.write(printWindowHtml)
+      doc.close()
+      setTimeout(() => {
+        iframe.contentWindow?.focus()
+        iframe.contentWindow?.print()
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe)
+          }
+        }, 1000)
+      }, 50)
+    }
+  }
+
   return (
     <AppCard p={0} h="100%" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Card Header matching other cards with Open PDF button inline */}
+      {/* Card Header matching other cards with Open PDF and Print UI PDF buttons inline */}
       <Group
         justify="space-between"
         align="center"
@@ -225,21 +351,38 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
           </Text>
         </Group>
 
-        <Tooltip label="Open direct printable PDF summary" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-          <Button
-            size="xxs"
-            variant="outline"
-            color="orange"
-            loading={loadingPdf}
-            leftSection={<ExternalLink size={11} />}
-            onClick={handleOpenPdf}
-            fz={10}
-            h={22}
-            px={8}
-          >
-            Open PDF
-          </Button>
-        </Tooltip>
+        <Group gap={6}>
+          <Tooltip label="Print exact UI summary layout as PDF" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+            <Button
+              size="xxs"
+              variant="light"
+              color="orange"
+              leftSection={<Printer size={11} />}
+              onClick={handlePrintSummaryUi}
+              fz={10}
+              h={22}
+              px={8}
+            >
+              Print UI PDF
+            </Button>
+          </Tooltip>
+
+          <Tooltip label="Open direct printable PDF summary from remote EHR" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+            <Button
+              size="xxs"
+              variant="outline"
+              color="orange"
+              loading={loadingPdf}
+              leftSection={<ExternalLink size={11} />}
+              onClick={handleOpenPdf}
+              fz={10}
+              h={22}
+              px={8}
+            >
+              Open PDF
+            </Button>
+          </Tooltip>
+        </Group>
       </Group>
 
       {/* Main Scrollable Content Area */}
