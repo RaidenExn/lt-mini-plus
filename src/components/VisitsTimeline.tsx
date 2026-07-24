@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Table, Tooltip, Text, Group, Loader } from '@mantine/core'
-import { DatePickerInput, DatesRangeValue } from '@mantine/dates'
+import { DatePickerInput } from '@mantine/dates'
 import { Calendar } from 'lucide-react'
 import { useThemeStore } from '../theme'
 import { DataTableCard } from './common/DataTableCard'
@@ -43,7 +43,8 @@ export function VisitsTimeline({ visits, currentEncounter, selectedRow }: Visits
   const cleanCurrentEnc = (currentEncounter || '').trim().toUpperCase()
 
   const [displayVisits, setDisplayVisits] = useState<Visit[]>(visits || [])
-  const [dateRange, setDateRange] = useState<DatesRangeValue>(() => getDefaultDatePreset(selectedRow))
+  const [startDate, setStartDate] = useState<Date | null>(() => getDefaultDatePreset(selectedRow)[0])
+  const [endDate, setEndDate] = useState<Date | null>(() => getDefaultDatePreset(selectedRow)[1])
   const [loading, setLoading] = useState(false)
 
   // Track initial mount / prop update to reset filters on new encounter
@@ -55,70 +56,101 @@ export function VisitsTimeline({ visits, currentEncounter, selectedRow }: Visits
       prevVisitsRef.current = visits
       prevRowRef.current = selectedRow
       setDisplayVisits(visits || [])
-      setDateRange(getDefaultDatePreset(selectedRow))
+      const [defaultStart, defaultEnd] = getDefaultDatePreset(selectedRow)
+      setStartDate(defaultStart)
+      setEndDate(defaultEnd)
     }
   }, [visits, selectedRow])
 
-  const handleDateRangeChange = async (val: DatesRangeValue) => {
-    setDateRange(val)
+  const handleStartDateChange = async (val: any) => {
+    const newStart = val ? (val instanceof Date ? val : new Date(val)) : null
+    setStartDate(newStart)
+    if (!selectedRow) return
 
-    const [start, end] = val
-    if (start && end) {
-      if (!selectedRow) return
-      setLoading(true)
-      try {
-        const fromDate = formatApiDate(start)
-        const toDate = formatApiDate(end)
-        const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
-        setDisplayVisits(newVisits)
-      } catch (err) {
-        console.error('[VisitsTimeline] Failed to reload visits for custom range:', err)
-      } finally {
-        setLoading(false)
-      }
-    } else if (!start && !end) {
-      // Cleared filter -> reset to default preset
-      const defaultPreset = getDefaultDatePreset(selectedRow)
-      setDateRange(defaultPreset)
-      if (selectedRow) {
-        setLoading(true)
-        try {
-          const fromDate = formatApiDate(defaultPreset[0])
-          const toDate = formatApiDate(defaultPreset[1])
-          const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
-          setDisplayVisits(newVisits)
-        } catch (err) {
-          console.error('[VisitsTimeline] Failed to reload visits for default preset:', err)
-        } finally {
-          setLoading(false)
-        }
-      }
+    const effectiveStart = newStart || getDefaultDatePreset(selectedRow)[0]
+    const effectiveEnd = endDate || getDefaultDatePreset(selectedRow)[1]
+
+    setLoading(true)
+    try {
+      const fromDate = formatApiDate(effectiveStart)
+      const toDate = formatApiDate(effectiveEnd)
+      const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
+      setDisplayVisits(newVisits)
+    } catch (err) {
+      console.error('[VisitsTimeline] Failed to reload visits for updated start date:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleEndDateChange = async (val: any) => {
+    const newEnd = val ? (val instanceof Date ? val : new Date(val)) : null
+    setEndDate(newEnd)
+    if (!selectedRow) return
+
+    const effectiveStart = startDate || getDefaultDatePreset(selectedRow)[0]
+    const effectiveEnd = newEnd || getDefaultDatePreset(selectedRow)[1]
+
+    setLoading(true)
+    try {
+      const fromDate = formatApiDate(effectiveStart)
+      const toDate = formatApiDate(effectiveEnd)
+      const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
+      setDisplayVisits(newVisits)
+    } catch (err) {
+      console.error('[VisitsTimeline] Failed to reload visits for updated end date:', err)
+    } finally {
+      setLoading(false)
     }
   }
 
   const isEmpty = !displayVisits || displayVisits.length === 0
 
   const headerAction = (
-    <Group gap={6} align="center" wrap="nowrap">
+    <Group gap={4} align="center" wrap="nowrap">
       {loading && <Loader size={12} color={primaryColor} />}
       <DatePickerInput
-        type="range"
-        placeholder="Filter date range"
-        leftSection={<Calendar size={12} />}
-        value={dateRange}
-        onChange={handleDateRangeChange}
+        placeholder="From Date"
+        leftSection={<Calendar size={11} />}
+        value={startDate}
+        onChange={handleStartDateChange}
+        valueFormat="DD/MM/YYYY"
         size="xs"
         clearable
         h={24}
-        w={195}
+        w={110}
         styles={{
           input: {
             height: '24px',
             minHeight: '24px',
             fontSize: '10px',
             fontWeight: 600,
-            paddingLeft: '24px',
-            paddingRight: '8px'
+            paddingLeft: '22px',
+            paddingRight: '6px'
+          }
+        }}
+      />
+      <Text size="xs" c="dimmed" fz={10} fw={700}>
+        -
+      </Text>
+      <DatePickerInput
+        placeholder="To Date"
+        leftSection={<Calendar size={11} />}
+        value={endDate}
+        onChange={handleEndDateChange}
+        valueFormat="DD/MM/YYYY"
+        size="xs"
+        clearable
+        h={24}
+        w={110}
+        styles={{
+          input: {
+            height: '24px',
+            minHeight: '24px',
+            fontSize: '10px',
+            fontWeight: 600,
+            paddingLeft: '22px',
+            paddingRight: '6px'
           }
         }}
       />
