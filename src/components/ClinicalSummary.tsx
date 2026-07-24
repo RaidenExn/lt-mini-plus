@@ -16,6 +16,7 @@ interface ParsedClinicalSummary { metadata: SummaryMetadataItem[]; categories: S
 
 const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
 const SIGNATURE_REGEX = /(Doctor\s*Signature|Authorized\s*Signature|Treating\s*Physician|Signature\s*:)/i
+const RAW_SIGNATURE_LINE_REGEX = /^(Dr\.?\s+[A-Za-z\s.]+|Consultant|Specialist|Physician|Signature\s*:)/i
 
 function loadJsPdf(): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -54,10 +55,14 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
       }
     }
 
+    // Extract raw signature table/text
     let doctorSignature = ''
-    const lastTable = tables[tables.length - 1]
-    if (lastTable && (lastTable.getAttribute('align') === 'right' || lastTable.textContent?.includes('Dr.') || lastTable.textContent?.includes('Doctor'))) {
-      doctorSignature = lastTable.textContent?.replace(/\s+/g, ' ').trim() || ''
+    for (let i = tables.length - 1; i >= 0; i--) {
+      const tText = tables[i].textContent?.trim() || ''
+      if (tText.includes('Signature') || tText.includes('Dr.') || tText.includes('Doctor') || tText.includes('Consultant') || tables[i].getAttribute('align') === 'right') {
+        doctorSignature = tText.replace(/\s+/g, ' ').trim()
+        break
+      }
     }
 
     const categories: SummaryCategory[] = []
@@ -91,12 +96,34 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
               .replace(/<table[\s\S]*?<\/table>/gi, (tbl) => new DOMParser().parseFromString(tbl, 'text/html').body.textContent || '')
 
             let cleanContent = new DOMParser().parseFromString(rawContent, 'text/html').body.textContent?.replace(/\n\s*\n/g, '\n').trim() || ''
-            cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim()) && !SIGNATURE_REGEX.test(l.trim())).join('\n').trim()
+            cleanContent = cleanContent
+              .split('\n')
+              .filter((l) => {
+                const line = l.trim()
+                if (!line) return false
+                if (CATEGORY_NAMES_REGEX.test(line)) return false
+                if (SIGNATURE_REGEX.test(line)) return false
+                if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false
+                return true
+              })
+              .join('\n')
+              .trim()
             if (cleanContent) fields.push({ label: fieldLabel, content: cleanContent })
           }
         } else {
           let cleanContent = new DOMParser().parseFromString(blockHtml, 'text/html').body.textContent?.replace(/\n\s*\n/g, '\n').trim() || ''
-          cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim()) && !SIGNATURE_REGEX.test(l.trim())).join('\n').trim()
+          cleanContent = cleanContent
+            .split('\n')
+            .filter((l) => {
+              const line = l.trim()
+              if (!line) return false
+              if (CATEGORY_NAMES_REGEX.test(line)) return false
+              if (SIGNATURE_REGEX.test(line)) return false
+              if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false
+              return true
+            })
+            .join('\n')
+            .trim()
           if (cleanContent) fields.push({ content: cleanContent })
         }
 
@@ -110,6 +137,26 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
   }
 }
 
+function parseSignatureDetails(rawSig?: string, fallbackDoctor?: string) {
+  const text = (rawSig || fallbackDoctor || '').replace(/\s+/g, ' ').trim()
+  if (!text) return null
+
+  const drMatch = text.match(/(Dr\.?\s+[A-Za-z\s.]+)/i)
+  if (drMatch) {
+    const drName = drMatch[0].trim()
+    let role = text.replace(drName, '').replace(/^Signature\s*:?/i, '').replace(/Doctor\s*Signature:?/i, '').trim()
+    return { name: drName, role }
+  }
+
+  if (fallbackDoctor) {
+    const name = fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`
+    let role = text.replace(fallbackDoctor, '').replace(/^Signature\s*:?/i, '').replace(/Doctor\s*Signature:?/i, '').trim()
+    return { name, role }
+  }
+
+  return { name: text, role: '' }
+}
+
 export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
   const [loadingPdf, setLoadingPdf] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
@@ -119,6 +166,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
   if (!encounterData) return null
 
   const doctorName = parsed.metadata.find((m) => m.label.toUpperCase().includes('DOCTOR'))?.value || ''
+  const sigDetails = parseSignatureDetails(parsed.doctorSignature, doctorName)
 
   const handleOpenPdf = async () => {
     if (!encounterData?.selected) return
@@ -292,13 +340,14 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(8.5)
       doc.setTextColor(30, 30, 30)
-      const sigName = doctorName || parsed.doctorSignature || 'Authorized Physician'
-      doc.text(sigName, 196, y + 4, { align: 'right' })
+      doc.text(sigDetails?.name || 'Authorized Physician', 196, y + 4, { align: 'right' })
 
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(7)
-      doc.setTextColor(120, 120, 120)
-      doc.text('Treating Physician / Authorized Signature', 196, y + 7.5, { align: 'right' })
+      if (sigDetails?.role) {
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(7.5)
+        doc.setTextColor(120, 120, 120)
+        doc.text(sigDetails.role, 196, y + 8, { align: 'right' })
+      }
 
       doc.save(`Clinical_Summary_${safeName}_${mpi || 'ENC'}.pdf`)
     } catch (err) {
@@ -380,14 +429,18 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
               <Text size="xs" c="dimmed" ta="center" py="md">No clinical summary recorded.</Text>
             )}
 
-            {/* Seamless Bottom-Right Physician Signature Block */}
-            {(parsed.categories.length > 0 || parsed.metadata.length > 0) && (
+            {/* Bottom-Right Signature Block: Dr's Name in Bold, Role/Consultant in Normal Font Underneath */}
+            {sigDetails && (
               <Group justify="flex-end" mt="lg" pb="xs">
-                <Stack gap={2} align="flex-end" style={{ width: '240px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
+                <Stack gap={2} align="flex-end" style={{ borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px', minWidth: '180px' }}>
                   <Text size="xs" fw={800} ta="right" style={{ wordBreak: 'break-word', whiteSpace: 'normal' }}>
-                    {doctorName || parsed.doctorSignature || 'Authorized Physician'}
+                    {sigDetails.name}
                   </Text>
-                  <Text size="10px" c="dimmed" ta="right">Treating Physician / Authorized Signature</Text>
+                  {sigDetails.role && (
+                    <Text size="xs" c="dimmed" fw={400} ta="right" style={{ wordBreak: 'break-word', whiteSpace: 'normal' }}>
+                      {sigDetails.role}
+                    </Text>
+                  )}
                 </Stack>
               </Group>
             )}
