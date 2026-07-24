@@ -467,17 +467,47 @@ class LoggerService {
         const response = await originalFetch.apply(this, args)
         const duration = Math.round(performance.now() - startTime)
         const encoding = response.headers.get('content-encoding') || 'uncompressed'
-        const rawLength = response.headers.get('content-length')
-        const formattedSize = self.formatSize(rawLength)
+        const rawContentLength = response.headers.get('content-length')
+
+        let sizeInfo = ''
+        try {
+          const clonedRes = response.clone()
+          const text = await clonedRes.text()
+          const rawBytes = new TextEncoder().encode(text).byteLength
+          const rawFormatted = self.formatSize(rawBytes)
+
+          let gzipSizeStr = ''
+          if (typeof CompressionStream !== 'undefined' && rawBytes > 0) {
+            try {
+              const cs = new CompressionStream('gzip')
+              const writer = cs.writable.getWriter()
+              writer.write(new TextEncoder().encode(text))
+              writer.close()
+              const gzipBuf = await new Response(cs.readable).arrayBuffer()
+              gzipSizeStr = self.formatSize(gzipBuf.byteLength)
+            } catch {
+              /* ignore compression stream error */
+            }
+          }
+
+          if (gzipSizeStr) {
+            sizeInfo = ` | Raw: ${rawFormatted} | GZIP: ${gzipSizeStr}`
+          } else if (rawFormatted) {
+            sizeInfo = ` | ${rawFormatted}`
+          }
+        } catch {
+          if (rawContentLength) {
+            sizeInfo = ` | ${self.formatSize(rawContentLength)}`
+          }
+        }
 
         const compressionTag = encoding !== 'uncompressed' ? ` [${encoding.toUpperCase()}]` : ''
-        const sizeTag = formattedSize ? ` | ${formattedSize}` : ''
         const statusText = `${response.status} ${response.statusText}`.trim()
 
         self.log(
           response.status >= 400 ? 'ERROR' : 'HTTP',
           `RES ← ${method} ${fullUrl}`,
-          `${statusText} (${duration}ms)${compressionTag}${sizeTag}`
+          `${statusText} (${duration}ms)${compressionTag}${sizeInfo}`
         )
         return response
       } catch (err: any) {
