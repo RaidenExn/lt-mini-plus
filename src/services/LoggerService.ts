@@ -174,25 +174,82 @@ class LoggerService {
 
   // ───────── Capture-phase window listeners ─────────
 
+  private isInsideLogViewer(target: Element | null): boolean {
+    while (target && target !== document.body) {
+      if (
+        target.getAttribute('data-log-stream') === 'true' ||
+        target.getAttribute('data-log-viewer') === 'true'
+      ) {
+        return true
+      }
+      target = target.parentElement
+    }
+    return false
+  }
+
+  private isInteractive(el: Element): boolean {
+    const tag = el.tagName.toLowerCase()
+    if (NATIVE_TAGS.has(tag)) return true
+
+    const role = el.getAttribute('role')
+    if (
+      role === 'button' ||
+      role === 'tab' ||
+      role === 'menuitem' ||
+      role === 'checkbox' ||
+      role === 'switch' ||
+      role === 'option'
+    ) {
+      return true
+    }
+
+    if (el.hasAttribute('data-tab') || el.hasAttribute('onclick')) return true
+
+    for (const c of el.classList) {
+      if (
+        c.includes('Button') ||
+        c.includes('ActionIcon') ||
+        c.includes('Tabs-tab') ||
+        c.includes('NavLink') ||
+        c.includes('UnstyledButton') ||
+        c.includes('MenuItem') ||
+        c.includes('SegmentedControl')
+      ) {
+        return true
+      }
+    }
+
+    return false
+  }
+
   private setupEventInterceptor() {
     if (typeof window === 'undefined') return
     const self = this
 
     const handlers: Record<string, (e: Event) => void> = {
       click(e) {
-        const found = self.findInteractive(e.target as Element | null)
+        const target = e.target as Element | null
+        if (self.isInsideLogViewer(target)) return
+
+        const found = self.findInteractive(target)
         if (!found) return
         self.log('UI', `Clicked: "${self.resolveLabel(found)}"`, `<${found.tagName.toLowerCase()}>`)
       },
       change(e) {
-        const el = e.target as Element | null
-        if (!el || !self.findInteractive(el)) return
+        const target = e.target as Element | null
+        if (self.isInsideLogViewer(target)) return
+
+        const el = self.findInteractive(target)
+        if (!el) return
         self.log('UI', `Changed: "${self.resolveLabel(el)}"`, self.changeDetail(el))
       },
       keydown(e) {
         if ((e as KeyboardEvent).key !== 'Enter') return
-        const el = e.target as Element | null
-        if (!el || !self.findInteractive(el)) return
+        const target = e.target as Element | null
+        if (self.isInsideLogViewer(target)) return
+
+        const el = self.findInteractive(target)
+        if (!el) return
         self.log('UI', `Submit: "${self.resolveLabel(el)}"`)
       }
     }
@@ -203,9 +260,8 @@ class LoggerService {
   }
 
   private findInteractive(el: Element | null): Element | null {
-    while (el) {
-      if (NATIVE_TAGS.has(el.tagName.toLowerCase())) return el
-      for (const c of el.classList) if (c.startsWith('mantine-')) return el
+    while (el && el !== document.body) {
+      if (this.isInteractive(el)) return el
       el = el.parentElement
     }
     return null
@@ -223,7 +279,12 @@ class LoggerService {
 
   private resolveLabel(el: Element): string {
     const pick = (...vals: (string | null | undefined | false)[]): string | null => {
-      for (const v of vals) if (v) return v as string
+      for (const v of vals) {
+        if (v && typeof v === 'string') {
+          const trimmed = v.replace(/\s+/g, ' ').trim()
+          if (trimmed) return trimmed
+        }
+      }
       return null
     }
 
@@ -232,15 +293,10 @@ class LoggerService {
       el.getAttribute('title'),
       el.getAttribute('data-tab'),
       el.getAttribute('placeholder'),
-      (el.textContent || '').replace(/\s+/g, ' ').trim() || null,
-      ...(el
-        .getAttribute('aria-describedby')
-        ?.split(' ')
-        .map((id) => document.getElementById(id)?.textContent?.trim())
-        .filter(Boolean) || [])
+      el.childElementCount <= 3 ? el.textContent : null
     )
 
-    if (label) return label
+    if (label && label.length <= 120) return label
 
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       const a = p.getAttribute('aria-label') || p.getAttribute('title')

@@ -178,6 +178,7 @@ export function LogsView() {
 
       <Box
         ref={containerRef}
+        data-log-stream="true"
         tabIndex={0}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
