@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react'
 import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack } from '@mantine/core'
 import { ExternalLink, FileText, Download } from 'lucide-react'
 import { AppCard } from './common/AppCard'
-import { useThemeStore } from '../theme'
 
 interface ClinicalSummaryProps {
   encounterData: { summaryHtml: string; selected: any } | null
@@ -51,7 +50,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
       }
     }
 
-    // Extract signature if present in bottom table
     let doctorSignature = ''
     const lastTable = tables[tables.length - 1]
     if (lastTable && (lastTable.getAttribute('align') === 'right' || lastTable.textContent?.includes('Dr.') || lastTable.textContent?.includes('Doctor'))) {
@@ -109,13 +107,14 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
 }
 
 export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
-  const primaryColor = useThemeStore((state) => state.primaryColor)
   const [loadingPdf, setLoadingPdf] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   const parsed = useMemo(() => parseEmrSummaryHtml(encounterData?.summaryHtml || ''), [encounterData?.summaryHtml])
 
   if (!encounterData) return null
+
+  const doctorName = parsed.metadata.find((m) => m.label.toUpperCase().includes('DOCTOR'))?.value || ''
 
   const handleOpenPdf = async () => {
     if (!encounterData?.selected) return
@@ -138,7 +137,6 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
       const patientName = parsed.metadata.find((m) => m.label.toUpperCase().includes('NAME'))?.value || 'Patient'
       const mpi = parsed.metadata.find((m) => m.label.toUpperCase().includes('MPI'))?.value || ''
-      const doctorName = parsed.metadata.find((m) => m.label.toUpperCase().includes('DOCTOR'))?.value || ''
       const safeName = patientName.replace(/[^a-zA-Z0-9_-]/g, '_')
 
       let y = 14
@@ -299,6 +297,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
           <Stack gap="sm" p="md">
+            {/* Header Metadata Telemetry Banner */}
             {parsed.metadata.length > 0 && (
               <Paper p="xs" px="sm" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
                 <Group gap="md" align="flex-start" wrap="wrap">
@@ -315,10 +314,11 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
               </Paper>
             )}
 
+            {/* Category Cards with Orange Left Border Accent */}
             {parsed.categories.length > 0 ? (
               parsed.categories.map((cat, catIdx) => (
-                <Paper key={catIdx} p="xs" px="sm" radius="sm" withBorder style={{ borderLeft: `3px solid var(--mantine-color-${primaryColor}-filled)`, backgroundColor: 'var(--mantine-color-body)' }}>
-                  <Text size="xs" fw={800} tt="uppercase" c={primaryColor} mb={6} style={{ letterSpacing: '0.03em' }}>{cat.title}</Text>
+                <Paper key={catIdx} p="xs" px="sm" radius="sm" withBorder style={{ borderLeft: '3px solid var(--mantine-color-orange-filled)', backgroundColor: 'var(--mantine-color-body)' }}>
+                  <Text size="xs" fw={800} tt="uppercase" c="orange" mb={6} style={{ letterSpacing: '0.03em' }}>{cat.title}</Text>
                   <Stack gap="xs">
                     {cat.fields.map((field, fieldIdx) => (
                       <Box key={fieldIdx}>
@@ -333,6 +333,16 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
               <Box style={{ lineHeight: 1.45, fontSize: '12px' }} dangerouslySetInnerHTML={{ __html: parsed.rawFallbackHtml }} />
             ) : (
               <Text size="xs" c="dimmed" ta="center" py="md">No clinical summary recorded.</Text>
+            )}
+
+            {/* Physician Signature Block at Bottom Right */}
+            {(parsed.categories.length > 0 || parsed.metadata.length > 0) && (
+              <Group justify="flex-end" mt="md" pb="xs">
+                <Stack gap={2} align="flex-end" style={{ width: '220px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
+                  <Text size="xs" fw={800} ta="right">{doctorName || parsed.doctorSignature || 'Authorized Physician'}</Text>
+                  <Text size="10px" c="dimmed" ta="right">Treating Physician / Authorized Signature</Text>
+                </Stack>
+              </Group>
             )}
           </Stack>
         </ScrollArea>
