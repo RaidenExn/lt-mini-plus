@@ -319,23 +319,15 @@ class LoggerService {
   private formatPayloadData(body: any): string {
     if (!body) return ''
     try {
-      let parsed: any = null
       if (typeof body === 'string') {
-        parsed = JSON.parse(body)
-      } else if (typeof body === 'object') {
-        parsed = body
+        const parsed = JSON.parse(body)
+        return JSON.stringify(parsed)
       }
-
-      if (parsed) {
-        // Extract inner payload body if wrapped in EHR envelope { body: {...}, head: {...} }
-        const innerPayload = parsed.body !== undefined ? parsed.body : parsed
-        const str = typeof innerPayload === 'object' ? JSON.stringify(innerPayload) : String(innerPayload)
-        return str.length > 800 ? str.substring(0, 800) + '...' : str
+      if (typeof body === 'object') {
+        return JSON.stringify(body)
       }
     } catch {
-      if (typeof body === 'string') {
-        return body.length > 400 ? body.substring(0, 400) + '...' : body
-      }
+      if (typeof body === 'string') return body
     }
     return ''
   }
@@ -376,12 +368,12 @@ class LoggerService {
         `REQ → ${method} ${displayUrl}`
       )
 
-      // Log payload data sent to EHR servers right below the request
-      const payloadStr = self.formatPayloadData(requestBody)
-      if (payloadStr) {
+      // Log raw JSON payload data sent to EHR servers right below the request
+      const rawPayloadJson = self.formatPayloadData(requestBody)
+      if (rawPayloadJson) {
         self.log(
           'HTTP',
-          ` └ DATA: ${payloadStr}`
+          ` └ RAW DATA: ${rawPayloadJson}`
         )
       }
 
