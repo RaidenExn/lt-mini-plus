@@ -88,7 +88,7 @@ class EhrService {
     const suffix = this.extractSuffix(candidate)
     const year = this.extractYear(candidate)
 
-    const candidates = Array.from(new Set([candidate, `ENC-${suffix}`, suffix].filter(Boolean)))
+    const candidates = [candidate]
 
     let searchFromDate = ''
     let searchToDate = ''

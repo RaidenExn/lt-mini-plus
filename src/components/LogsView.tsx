@@ -135,15 +135,57 @@ export function LogsView() {
     }
   }
 
+  const renderMessage = (message: string) => {
+    const rawIdx = message.indexOf('RAW DATA: {')
+    if (rawIdx !== -1) {
+      const prefix = message.substring(0, rawIdx + 10)
+      const jsonStr = message.substring(rawIdx + 10)
+      try {
+        const parsed = JSON.parse(jsonStr)
+        return (
+          <>
+            <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
+              {prefix}
+            </Text>
+            <Text
+              component="div"
+              fz="10px"
+              c={isDark ? 'cyan.3' : 'cyan.8'}
+              pl="sm"
+              mt={2}
+              style={{
+                borderLeft: `2px solid ${isDark ? '#22b8cf' : '#1098ad'}`,
+                fontFamily: 'monospace',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-all',
+                backgroundColor: isDark ? 'rgba(34, 184, 207, 0.05)' : 'rgba(16, 152, 173, 0.05)',
+                padding: '4px 8px',
+                borderRadius: '3px'
+              }}
+            >
+              {JSON.stringify(parsed, null, 2)}
+            </Text>
+          </>
+        )
+      } catch {
+        /* ignore parse error */
+      }
+    }
+
+    return (
+      <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
+        {message}
+      </Text>
+    )
+  }
+
   return (
     <AppCard
       p={0}
-      h="100%"
-      bg={isDark ? 'dark.8' : 'gray.0'}
       style={{
+        height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        position: 'relative',
         overflow: 'hidden'
       }}
     >
@@ -242,9 +284,7 @@ export function LogsView() {
               <Text component="span" c={getCategoryColor(log.category)} fw={700} fz="10.5px">
                 [{log.category}]
               </Text>{' '}
-              <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
-                {log.message}
-              </Text>
+              {renderMessage(log.message)}
               {formatLogDetails(log.details)}
             </div>
           ))

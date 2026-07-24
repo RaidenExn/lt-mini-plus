@@ -22,6 +22,25 @@ class LoggerService {
   private maxLogs = 200
   private initialized = false
   private flushTimer: any = null
+  private reqSequence = 100
+
+  private formatDisplayUrl(fullUrl: string): string {
+    if (!fullUrl) return ''
+    try {
+      const parsed = new URL(fullUrl)
+      const path = parsed.pathname
+      const appPhpIdx = path.indexOf('/app.php')
+      if (appPhpIdx !== -1) {
+        return `...${path.substring(appPhpIdx + 8)}`
+      }
+      if (path.length > 40) {
+        return `...${path.substring(path.length - 40)}`
+      }
+      return path
+    } catch {
+      return fullUrl
+    }
+  }
 
   async init() {
     if (this.initialized) return
@@ -448,10 +467,14 @@ class LoggerService {
         fullUrl = url
       }
 
+      const seq = ++self.reqSequence
+      const displayUrl = self.formatDisplayUrl(fullUrl)
+
       // Log outgoing request dispatch
       self.log(
         'HTTP',
-        `REQ → ${method} ${fullUrl}`
+        `REQ #${seq} → ${method} ${displayUrl}`,
+        `FULL: ${fullUrl}`
       )
 
       // Log raw JSON payload data sent to EHR servers right below the request
@@ -459,7 +482,7 @@ class LoggerService {
       if (rawPayloadJson) {
         self.log(
           'HTTP',
-          ` └ RAW DATA: ${rawPayloadJson}`
+          ` └ #${seq} RAW DATA: ${rawPayloadJson}`
         )
       }
 
@@ -476,6 +499,7 @@ class LoggerService {
           const rawBytes = new TextEncoder().encode(text).byteLength
           const rawFormatted = self.formatSize(rawBytes)
 
+          let gzipBytes = 0
           let gzipSizeStr = ''
           if (typeof CompressionStream !== 'undefined' && rawBytes > 0) {
             try {
@@ -484,14 +508,17 @@ class LoggerService {
               writer.write(new TextEncoder().encode(text))
               writer.close()
               const gzipBuf = await new Response(cs.readable).arrayBuffer()
-              gzipSizeStr = self.formatSize(gzipBuf.byteLength)
+              gzipBytes = gzipBuf.byteLength
+              gzipSizeStr = self.formatSize(gzipBytes)
             } catch {
               /* ignore compression stream error */
             }
           }
 
           if (gzipSizeStr) {
-            sizeInfo = ` | Raw: ${rawFormatted} | GZIP: ${gzipSizeStr}`
+            const savedPct = rawBytes > 0 ? Math.round((1 - gzipBytes / rawBytes) * 100) : 0
+            const savedTag = savedPct > 0 ? ` (-${savedPct}%)` : ''
+            sizeInfo = ` | Raw: ${rawFormatted} | GZIP: ${gzipSizeStr}${savedTag}`
           } else if (rawFormatted) {
             sizeInfo = ` | ${rawFormatted}`
           }
@@ -506,7 +533,7 @@ class LoggerService {
 
         self.log(
           response.status >= 400 ? 'ERROR' : 'HTTP',
-          `RES ← ${method} ${fullUrl}`,
+          `RES #${seq} ← ${method} ${displayUrl}`,
           `${statusText} (${duration}ms)${compressionTag}${sizeInfo}`
         )
         return response
@@ -514,7 +541,7 @@ class LoggerService {
         const duration = Math.round(performance.now() - startTime)
         self.log(
           'ERROR',
-          `RES ✖ ${method} ${fullUrl}`,
+          `RES #${seq} ✖ ${method} ${displayUrl}`,
           `Failed (${duration}ms): ${err.message || 'Network Error'}`
         )
         throw err
