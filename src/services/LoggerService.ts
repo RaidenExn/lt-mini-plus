@@ -320,8 +320,12 @@ class LoggerService {
     if (!body) return ''
     try {
       if (typeof body === 'string') {
-        const parsed = JSON.parse(body)
-        return JSON.stringify(parsed)
+        const trimmed = body.trim()
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          const parsed = JSON.parse(trimmed)
+          return JSON.stringify(parsed)
+        }
+        return trimmed
       }
       if (typeof body === 'object') {
         return JSON.stringify(body)
@@ -344,12 +348,30 @@ class LoggerService {
       let requestBody: any = null
 
       try {
-        if (typeof args[0] === 'string') url = args[0]
-        else if (args[0] instanceof URL) url = args[0].toString()
-        else if (args[0] && typeof args[0] === 'object' && 'url' in args[0]) url = (args[0] as Request).url
+        if (typeof args[0] === 'string') {
+          url = args[0]
+          if (args[1]?.method) method = args[1].method.toUpperCase()
+          if (args[1]?.body) requestBody = args[1].body
+        } else if (args[0] instanceof URL) {
+          url = args[0].toString()
+          if (args[1]?.method) method = args[1].method.toUpperCase()
+          if (args[1]?.body) requestBody = args[1].body
+        } else if (args[0] && typeof args[0] === 'object') {
+          const reqObj = args[0] as Request
+          if (reqObj.url) url = reqObj.url
+          if (reqObj.method) method = reqObj.method.toUpperCase()
 
-        if (args[1]?.method) method = args[1].method.toUpperCase()
-        if (args[1]?.body) requestBody = args[1].body
+          if (args[1]?.body) {
+            requestBody = args[1].body
+          } else if (typeof reqObj.clone === 'function') {
+            try {
+              const clonedReq = reqObj.clone()
+              requestBody = await clonedReq.text()
+            } catch {
+              /* ignore clone error */
+            }
+          }
+        }
       } catch {
         url = 'unknown'
       }
