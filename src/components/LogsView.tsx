@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { Box, Text, Group, Button, Center, Stack, Badge, Tooltip, useComputedColorScheme } from '@mantine/core'
+import { Box, Text, Group, Button, Center, Stack, Tooltip, useComputedColorScheme } from '@mantine/core'
 import { AppCard } from './common/AppCard'
 import { ArrowDown, Terminal, Activity, Download, Trash2 } from 'lucide-react'
 import { loggerService, LogEntry, LogCategory } from '../services/LoggerService'
-import { formatBytes } from '../utils/formatters'
 import { showToast } from '../utils/toast'
 
 export function LogsView() {
@@ -136,8 +135,6 @@ export function LogsView() {
     }
   }
 
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
-
   return (
     <AppCard
       p={0}
@@ -165,12 +162,6 @@ export function LogsView() {
           <Text size="xs" fw={800}>
             SYSTEM LOGS
           </Text>
-          <Badge size="xs" variant="light" color="orange" fz={10}>
-            lt-mini v{appVersion}
-          </Badge>
-          <Badge size="xs" variant="outline" color={storageBytes > 900000 ? 'red' : 'gray'} fz={10}>
-            {formatBytes(storageBytes)} / 1MB DB
-          </Badge>
         </Group>
 
         <Group gap="xs" wrap="nowrap">
