@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Box, Group, Text, Tooltip, Button, ScrollArea } from '@mantine/core'
-import { AppCard } from './common/AppCard'
+import { useState, useMemo } from 'react'
+import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, SimpleGrid, Stack } from '@mantine/core'
 import { ExternalLink, FileText } from 'lucide-react'
+import { AppCard } from './common/AppCard'
+import { useThemeStore } from '../theme'
 
 interface ClinicalSummaryProps {
   encounterData: {
@@ -12,54 +13,172 @@ interface ClinicalSummaryProps {
   openPdfInNewTab: (url: string) => void
 }
 
-export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
-  const [loadingPdf, setLoadingPdf] = useState(false)
+interface SummaryMetadataItem {
+  label: string
+  value: string
+}
 
-  if (!encounterData) return null
+interface SummaryFieldItem {
+  label?: string
+  content: string
+}
 
-  function processSummaryHtml(html: string): string {
-    if (!html) return ''
+interface SummaryCategory {
+  title: string
+  fields: SummaryFieldItem[]
+}
 
-    // Remove duplicate nested page tags
-    let clean = html
-      .replace(/<!DOCTYPE html>/gi, '')
-      .replace(/<body[^>]*>/gi, '')
-      .replace(/<\/body>/gi, '')
-      .replace(/<\/html>/gi, '')
+interface ParsedClinicalSummary {
+  metadata: SummaryMetadataItem[]
+  categories: SummaryCategory[]
+  rawFallbackHtml?: string
+}
 
-    // Trim leading breaks, empty paragraphs, and whitespace from EMR html
-    clean = clean.replace(/^(?:\s*<br\s*\/?>|\s*<p>&nbsp;<\/p>|\s*<p>\s*<\/p>|\s*<div>\s*<br\s*\/?>\s*<\/div>)+/gi, '')
+function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
+  if (!htmlString) return { metadata: [], categories: [] }
 
-    // Convert spacing divs into standard unified block spacers
-    clean = clean.replace(
-      /<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br><\/div>/gi,
-      '<div class="clinical-line-break"></div>'
-    )
-    clean = clean.replace(
-      /<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br\s*\/><\/div>/gi,
-      '<div class="clinical-line-break"></div>'
-    )
+  try {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(htmlString, 'text/html')
 
-    // Standard clinical titles to isolate and wrap in block headings
-    const sections = [
-      'Known Allergy\\s*:',
-      'Patient\\s+Complaints\\s*:',
-      'History\\s+of\\s+Present\\s+illness\\s*\\(HPI\\)\\s*:',
-      'Family\\s+History\\s*:',
-      'Vitals\\s*:',
-      'Diagnosed\\s+Problems\\s*:',
-      'Plan\\s+Notes\\s*:',
-      'Procedure\\s+Orders\\s*:',
-      'Procedure\\s+Notes\\s*:'
-    ]
+    // 1. Dynamic Header Metadata Extraction
+    const metadata: SummaryMetadataItem[] = []
+    const tables = Array.from(doc.querySelectorAll('table'))
 
-    for (const section of sections) {
-      const regex = new RegExp(`<b>(${section})\\s*<\\/b>`, 'gi')
-      clean = clean.replace(regex, '<div class="clinical-section-title"><b>$1</b></div>')
+    for (const tbl of tables) {
+      const text = tbl.textContent || ''
+      if (text.includes('Patient Name') || text.includes('MPI') || text.includes('Doctor')) {
+        const tds = Array.from(tbl.querySelectorAll('td'))
+        for (let i = 0; i < tds.length; i++) {
+          const bTag = tds[i].querySelector('b, strong')?.textContent?.trim()
+          if (bTag && i + 1 < tds.length) {
+            let val = tds[i + 1].textContent?.trim() || ''
+            if (val.startsWith(':')) val = val.substring(1).trim()
+            val = val.replace(/^&nbsp;/g, '').trim()
+            if (bTag && val) {
+              metadata.push({ label: bTag.replace(/:$/, '').trim(), value: val })
+            }
+            i++ // Skip value cell
+          }
+        }
+        break
+      }
     }
 
-    return clean
+    // 2. Dynamic Category & Field Extraction
+    const categories: SummaryCategory[] = []
+
+    // Locate category table banners (e.g. <table bgcolor="...">)
+    const categoryTables = tables.filter((t) => {
+      const bg = t.getAttribute('bgcolor')
+      const style = t.getAttribute('style') || ''
+      return bg || style.includes('background') || t.textContent?.includes('Notes') || t.textContent?.includes('History')
+    })
+
+    if (categoryTables.length > 0) {
+      // Split document by category banners
+      const bodyHtml = doc.body.innerHTML
+
+      // Find all category banner positions
+      const catMatches: Array<{ title: string; index: number }> = []
+      const catRegex = /<table[^>]*bgcolor=["']?[^"'>]+["']?[^>]*>[\s\S]*?<b>\s*([^<]+)\s*<\/b>[\s\S]*?<\/table>/gi
+      let match: RegExpExecArray | null
+
+      while ((match = catRegex.exec(bodyHtml)) !== null) {
+        catMatches.push({
+          title: match[1].replace(/&nbsp;/g, ' ').trim(),
+          index: match.index + match[0].length
+        })
+      }
+
+      if (catMatches.length > 0) {
+        for (let idx = 0; idx < catMatches.length; idx++) {
+          const current = catMatches[idx]
+          const nextIndex = idx + 1 < catMatches.length ? catMatches[idx + 1].index : bodyHtml.length
+          const blockHtml = bodyHtml.substring(current.index, nextIndex)
+
+          // Parse fields inside blockHtml
+          const blockDoc = parser.parseFromString(blockHtml, 'text/html')
+          const fields: SummaryFieldItem[] = []
+
+          // Split block by bold label tags e.g. <b>Field Name : </b>
+          const fieldParts = blockHtml.split(/<b>\s*([^:<]+?)\s*:\s*<\/b>/gi)
+
+          if (fieldParts.length > 1) {
+            for (let fIdx = 1; fIdx < fieldParts.length; fIdx += 2) {
+              const fieldLabel = fieldParts[fIdx].trim()
+              let rawContent = fieldParts[fIdx + 1] || ''
+
+              // Clean HTML formatting in content
+              rawContent = rawContent
+                .replace(/<div style=["']?line-height:[^"'>]+["']?>/gi, '')
+                .replace(/<\/div>/gi, '')
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/<hr[^>]*>/gi, '')
+                .replace(/<table[\s\S]*?<\/table>/gi, (tblHtml) => {
+                  const tblDoc = parser.parseFromString(tblHtml, 'text/html')
+                  return tblDoc.body.textContent || ''
+                })
+
+              const cleanContent = parser
+                .parseFromString(rawContent, 'text/html')
+                .body.textContent?.replace(/\n\s*\n/g, '\n')
+                .trim()
+
+              if (cleanContent) {
+                fields.push({
+                  label: fieldLabel,
+                  content: cleanContent
+                })
+              }
+            }
+          } else {
+            // No explicit bold field labels found, treat whole block as single content
+            const cleanContent = blockDoc.body.textContent?.replace(/\n\s*\n/g, '\n').trim()
+            if (cleanContent) {
+              fields.push({ content: cleanContent })
+            }
+          }
+
+          if (fields.length > 0) {
+            categories.push({
+              title: current.title,
+              fields
+            })
+          }
+        }
+      }
+    }
+
+    // Fallback if structured parsing yields no categories
+    let rawFallbackHtml = ''
+    if (categories.length === 0) {
+      let clean = htmlString
+        .replace(/<!DOCTYPE html>/gi, '')
+        .replace(/<body[^>]*>/gi, '')
+        .replace(/<\/body>/gi, '')
+        .replace(/<\/html>/gi, '')
+      // Strip top header table if present
+      clean = clean.replace(/<table[\s\S]*?Patient Name[\s\S]*?<\/table>/gi, '')
+      rawFallbackHtml = clean.trim()
+    }
+
+    return { metadata, categories, rawFallbackHtml }
+  } catch (err) {
+    console.error('[ClinicalSummary] Error parsing summary HTML:', err)
+    return { metadata: [], categories: [], rawFallbackHtml: htmlString }
   }
+}
+
+export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
+  const primaryColor = useThemeStore((state) => state.primaryColor)
+  const [loadingPdf, setLoadingPdf] = useState(false)
+
+  const parsed = useMemo(() => {
+    return parseEmrSummaryHtml(encounterData?.summaryHtml || '')
+  }, [encounterData?.summaryHtml])
+
+  if (!encounterData) return null
 
   const handleOpenPdf = async () => {
     if (!encounterData?.selected) return
@@ -77,109 +196,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
   }
 
   return (
-    <AppCard
-      p={0}
-      h="100%"
-      style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-    >
-      {/* Dynamic inline styles mapped completely through native Mantine CSS tokens */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        .clinical-summary-html {
-          color-scheme: light dark;
-          font-family: var(--mantine-font-family), sans-serif !important;
-          color: var(--mantine-color-text) !important;
-          line-height: 1.4 !important;
-          font-size: 12.5px !important;
-        }
-
-        .clinical-summary-html > *:first-child {
-          margin-top: 0 !important;
-          padding-top: 0 !important;
-        }
-        
-        .clinical-summary-html table[bgcolor] {
-          background-color: var(--mantine-color-gray-1) !important;
-          border-left: 4px solid var(--mantine-color-primary) !important;
-          width: 100% !important;
-          margin-top: 8px !important;
-          margin-bottom: 6px !important;
-          border-collapse: separate !important;
-          border-radius: 0 4px 4px 0 !important;
-        }
-
-        .clinical-summary-html table[bgcolor] td {
-          padding: 4px 10px !important;
-          font-size: 11px !important;
-          font-weight: 800 !important;
-          letter-spacing: 0.04em !important;
-          text-transform: uppercase !important;
-          color: var(--mantine-color-text) !important;
-        }
-
-        [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] {
-          background-color: rgba(255, 255, 255, 0.05) !important;
-          border-left: 4px solid var(--mantine-color-primary) !important;
-        }
-
-        [data-mantine-color-scheme="dark"] .clinical-summary-html table[bgcolor] td {
-          color: var(--mantine-color-dark-0) !important;
-        }
-
-        .clinical-section-title {
-          display: block !important;
-          margin-top: 8px !important;
-          margin-bottom: 2px !important;
-          font-weight: 700 !important;
-          font-size: 11.5px !important;
-          letter-spacing: 0.02em !important;
-          text-transform: uppercase !important;
-          color: var(--mantine-color-primary) !important;
-        }
-
-        [data-mantine-color-scheme="dark"] .clinical-section-title {
-          color: var(--mantine-color-primary) !important;
-        }
-
-        .clinical-line-break {
-          display: block !important;
-          height: 4px !important;
-          margin: 0 !important;
-          padding: 0 !important;
-        }
-
-        .clinical-summary-html br + br {
-          display: none !important;
-        }
-
-        .clinical-summary-html br {
-          margin: 1px 0 !important;
-        }
-
-        .clinical-summary-html hr {
-          border: none !important;
-          height: 1px !important;
-          background-color: var(--mantine-color-default-border) !important;
-          margin: 4px 0 !important;
-        }
-
-        [data-mantine-color-scheme="dark"] .clinical-summary-html hr {
-          background-color: var(--mantine-color-dark-4) !important;
-        }
-
-        .clinical-summary-html b, .clinical-summary-html strong {
-          color: var(--mantine-color-text) !important;
-        }
-
-        [data-mantine-color-scheme="dark"] .clinical-summary-html b, 
-        [data-mantine-color-scheme="dark"] .clinical-summary-html strong {
-          color: var(--mantine-color-dark-0) !important;
-        }
-      `
-        }}
-      />
-
+    <AppCard p={0} h="100%" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {/* Card Header matching other cards with Open PDF button inline */}
       <Group
         justify="space-between"
@@ -214,21 +231,76 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         </Tooltip>
       </Group>
 
-      {/* Main Scrollable Content Area flush to the card's right border */}
+      {/* Main Scrollable Content Area */}
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
-          <Box p="md" pt="xs">
-            <div
-              className="clinical-summary-html"
-              style={{
-                color: 'var(--mantine-color-text)',
-                lineHeight: 1.4
-              }}
-              dangerouslySetInnerHTML={{
-                __html: processSummaryHtml(encounterData.summaryHtml)
-              }}
-            />
-          </Box>
+          <Stack gap="sm" p="md">
+            {/* Header Telemetry Metadata Banner */}
+            {parsed.metadata.length > 0 && (
+              <Paper p="xs" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
+                <SimpleGrid cols={{ base: 2, sm: 3, md: 6 }} spacing="xs">
+                  {parsed.metadata.map((item, idx) => (
+                    <Box key={idx}>
+                      <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>
+                        {item.label}
+                      </Text>
+                      <Text size="xs" fw={700} truncate title={item.value}>
+                        {item.value || '-'}
+                      </Text>
+                    </Box>
+                  ))}
+                </SimpleGrid>
+              </Paper>
+            )}
+
+            {/* Parsed Dynamic EMR Categories & Fields */}
+            {parsed.categories.length > 0 ? (
+              parsed.categories.map((cat, catIdx) => (
+                <Paper
+                  key={catIdx}
+                  p="xs"
+                  px="sm"
+                  radius="sm"
+                  withBorder
+                  style={{
+                    borderLeft: `3px solid var(--mantine-color-${primaryColor}-filled)`,
+                    backgroundColor: 'var(--mantine-color-body)'
+                  }}
+                >
+                  <Text size="xs" fw={800} tt="uppercase" c={primaryColor} mb={6} style={{ letterSpacing: '0.03em' }}>
+                    {cat.title}
+                  </Text>
+
+                  <Stack gap="xs">
+                    {cat.fields.map((field, fieldIdx) => (
+                      <Box key={fieldIdx}>
+                        {field.label && (
+                          <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={1}>
+                            {field.label}
+                          </Text>
+                        )}
+                        <Text size="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                          {field.content}
+                        </Text>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Paper>
+              ))
+            ) : parsed.rawFallbackHtml ? (
+              <Box
+                style={{
+                  lineHeight: 1.45,
+                  fontSize: '12px'
+                }}
+                dangerouslySetInnerHTML={{ __html: parsed.rawFallbackHtml }}
+              />
+            ) : (
+              <Text size="xs" c="dimmed" ta="center" py="md">
+                No clinical summary recorded.
+              </Text>
+            )}
+          </Stack>
         </ScrollArea>
       </Box>
     </AppCard>
