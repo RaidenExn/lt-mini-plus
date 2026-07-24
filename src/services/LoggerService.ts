@@ -1,3 +1,4 @@
+import pino from 'pino'
 import { logDbService } from './LogDbService'
 
 export type LogCategory = 'HTTP' | 'UI' | 'DB' | 'INFO' | 'WARN' | 'ERROR'
@@ -507,3 +508,24 @@ class LoggerService {
 }
 
 export const loggerService = new LoggerService()
+
+export const logger = pino({
+  browser: {
+    asObject: true,
+    write: (o: any) => {
+      const levelNum = typeof o.level === 'number' ? o.level : 30
+      let category: LogCategory = 'INFO'
+      if (levelNum >= 50) category = 'ERROR'
+      else if (levelNum >= 40) category = 'WARN'
+
+      const msg = o.msg || 'Log'
+      delete o.level
+      delete o.time
+      delete o.msg
+
+      const keys = Object.keys(o)
+      const hasDetails = keys.length > 0
+      loggerService.log(category, msg, hasDetails ? JSON.stringify(o) : undefined)
+    }
+  }
+})

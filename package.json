@@ -20,6 +20,7 @@
     "idb": "latest",
     "ky": "latest",
     "lucide-react": "latest",
+    "pino": "^10.3.1",
     "react": "latest",
     "react-dom": "latest",
     "zustand": "latest"
