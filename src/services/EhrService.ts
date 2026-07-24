@@ -551,6 +551,52 @@ class EhrService {
     const blob = new Blob([arrayBuffer], { type: 'application/pdf' })
     return URL.createObjectURL(blob)
   }
+
+  async fetchVisits(selectedRow: any, fromDate: string, toDate: string): Promise<any[]> {
+    if (!selectedRow) return []
+    const patientId = Number(selectedRow.patient_id)
+    const siteId = Number(selectedRow._site_id || selectedRow.site_id || selectedRow.siteid || this.settings.siteId)
+    const visitRes = await this.ehrFetchWithRetry(EHR_ENDPOINTS.allEncounters, {
+      patientId,
+      siteId,
+      fromDate,
+      toDate
+    }).catch((err) => {
+      console.error('[EhrService] fetchVisits error:', err)
+      return null
+    })
+    return visitRes?.body?.Data || []
+  }
+
+  async fetchAttachments(selectedRow: any, fromDate: string, toDate: string): Promise<any[]> {
+    if (!selectedRow) return []
+    const encounterId = Number(selectedRow.encounterid)
+    const { hostUrl } = this.settings
+    const cleanHost = hostUrl.replace(/\/$/, '')
+
+    const attachmentsRes = await this.ehrFetchWithRetry(EHR_ENDPOINTS.uploadedImages, {
+      type: 4,
+      reportFromDate: fromDate,
+      reportToDate: toDate,
+      encounterId,
+      chargeMasterType: null
+    }).catch((err) => {
+      console.error('[EhrService] fetchAttachments error:', err)
+      return null
+    })
+
+    const rawAttachments = attachmentsRes?.body?.Data || []
+    return rawAttachments.map((item: any) => {
+      const attId = Number(item.attachment_id)
+      return {
+        reportedDate: item.reported_date || item.created_on || '-',
+        name: item.file_name || `attachment-${attId}.pdf`,
+        category: item.charge_master_type || 'Lab',
+        downloadUrl: `${cleanHost}/SCMS/web/app.php/lab/0/batch/null/type/4/encounter/${encounterId}/result/0/attachment/${attId}/download`
+      }
+    })
+  }
 }
 
 export const ehrService = new EhrService()
+

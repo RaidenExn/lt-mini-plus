@@ -1,7 +1,12 @@
-import { Table, Tooltip, Text } from '@mantine/core'
+import { useState, useEffect, useRef } from 'react'
+import { Table, Tooltip, Text, Group, Loader } from '@mantine/core'
+import { DatePickerInput, DatesRangeValue } from '@mantine/dates'
+import { Calendar } from 'lucide-react'
 import { useThemeStore } from '../theme'
 import { DataTableCard } from './common/DataTableCard'
 import { resolveRealEncounterStartTime } from '../utils/formatters'
+import { getDefaultDatePreset, formatApiDate } from '../utils/dateUtils'
+import { ehrService } from '../services/EhrService'
 
 interface Visit {
   display_encounter?: string
@@ -20,6 +25,7 @@ interface Visit {
 interface VisitsTimelineProps {
   visits: Visit[]
   currentEncounter?: string
+  selectedRow?: any
 }
 
 const VISITS_COLUMNS = [
@@ -32,22 +38,105 @@ const VISITS_COLUMNS = [
   { label: 'Patient', align: 'right' as const, width: 90 }
 ]
 
-export function VisitsTimeline({ visits, currentEncounter }: VisitsTimelineProps) {
+export function VisitsTimeline({ visits, currentEncounter, selectedRow }: VisitsTimelineProps) {
   const primaryColor = useThemeStore((state) => state.primaryColor)
   const cleanCurrentEnc = (currentEncounter || '').trim().toUpperCase()
-  const isEmpty = !visits || visits.length === 0
+
+  const [displayVisits, setDisplayVisits] = useState<Visit[]>(visits || [])
+  const [dateRange, setDateRange] = useState<DatesRangeValue>(() => getDefaultDatePreset(selectedRow))
+  const [loading, setLoading] = useState(false)
+
+  // Track initial mount / prop update to reset filters on new encounter
+  const prevVisitsRef = useRef(visits)
+  const prevRowRef = useRef(selectedRow)
+
+  useEffect(() => {
+    if (prevVisitsRef.current !== visits || prevRowRef.current !== selectedRow) {
+      prevVisitsRef.current = visits
+      prevRowRef.current = selectedRow
+      setDisplayVisits(visits || [])
+      setDateRange(getDefaultDatePreset(selectedRow))
+    }
+  }, [visits, selectedRow])
+
+  const handleDateRangeChange = async (val: DatesRangeValue) => {
+    setDateRange(val)
+
+    const [start, end] = val
+    if (start && end) {
+      if (!selectedRow) return
+      setLoading(true)
+      try {
+        const fromDate = formatApiDate(start)
+        const toDate = formatApiDate(end)
+        const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
+        setDisplayVisits(newVisits)
+      } catch (err) {
+        console.error('[VisitsTimeline] Failed to reload visits for custom range:', err)
+      } finally {
+        setLoading(false)
+      }
+    } else if (!start && !end) {
+      // Cleared filter -> reset to default preset
+      const defaultPreset = getDefaultDatePreset(selectedRow)
+      setDateRange(defaultPreset)
+      if (selectedRow) {
+        setLoading(true)
+        try {
+          const fromDate = formatApiDate(defaultPreset[0])
+          const toDate = formatApiDate(defaultPreset[1])
+          const newVisits = await ehrService.fetchVisits(selectedRow, fromDate, toDate)
+          setDisplayVisits(newVisits)
+        } catch (err) {
+          console.error('[VisitsTimeline] Failed to reload visits for default preset:', err)
+        } finally {
+          setLoading(false)
+        }
+      }
+    }
+  }
+
+  const isEmpty = !displayVisits || displayVisits.length === 0
+
+  const headerAction = (
+    <Group gap={6} align="center" wrap="nowrap">
+      {loading && <Loader size={12} color={primaryColor} />}
+      <DatePickerInput
+        type="range"
+        placeholder="Filter date range"
+        leftSection={<Calendar size={12} />}
+        value={dateRange}
+        onChange={handleDateRangeChange}
+        size="xs"
+        clearable
+        h={24}
+        w={195}
+        styles={{
+          input: {
+            height: '24px',
+            minHeight: '24px',
+            fontSize: '10px',
+            fontWeight: 600,
+            paddingLeft: '24px',
+            paddingRight: '8px'
+          }
+        }}
+      />
+    </Group>
+  )
 
   return (
     <DataTableCard
       title="VISIT HISTORY"
-      count={visits?.length || 0}
+      count={displayVisits?.length || 0}
+      action={headerAction}
       columns={VISITS_COLUMNS}
       isEmpty={isEmpty}
-      emptyText="No historic visits found."
+      emptyText={loading ? 'Reloading visit history...' : 'No historic visits found.'}
       verticalSpacing="2px"
       horizontalSpacing="xs"
     >
-      {visits?.map((visit, index) => {
+      {displayVisits?.map((visit, index) => {
         const status = visit.appointment_status || 'Consulted'
         const isSelfPay = (visit.payer_type || '').trim().toLowerCase() === 'self pay'
 

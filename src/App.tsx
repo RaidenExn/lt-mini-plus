@@ -288,8 +288,16 @@ export default function App() {
                 <ScrollArea h="100%" type="auto">
                   <Stack gap="md" pb="xs">
                     <ActiveDiagnoses diagnoses={encounterData.diagnoses} />
-                    <LabResults attachments={encounterData.attachments} openPdfInNewTab={openPdfInNewTab} />
-                    <VisitsTimeline visits={encounterData.visits} currentEncounter={activeEncounterNo} />
+                    <LabResults
+                      attachments={encounterData.attachments}
+                      openPdfInNewTab={openPdfInNewTab}
+                      selectedRow={encounterData.selected}
+                    />
+                    <VisitsTimeline
+                      visits={encounterData.visits}
+                      currentEncounter={activeEncounterNo}
+                      selectedRow={encounterData.selected}
+                    />
                   </Stack>
                 </ScrollArea>
               </Box>
