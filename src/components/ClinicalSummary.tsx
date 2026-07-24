@@ -155,40 +155,72 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       doc.line(14, y, 196, y)
       y += 6
 
-      // Metadata Banner
+      // Metadata Banner Layout Computation (Full Name Visibility with Zero Truncation)
       if (parsed.metadata.length > 0) {
-        const rowCount = Math.ceil(parsed.metadata.length / 3)
-        const metaBoxHeight = Math.max(12, rowCount * 10 + 2)
+        interface PdfMetaLayout { label: string; valueLines: string[]; width: number }
 
+        const metaItems: PdfMetaLayout[] = parsed.metadata.map((m) => {
+          const isLong = m.label.toUpperCase().includes('NAME') || m.label.toUpperCase().includes('DOCTOR') || m.label.toUpperCase().includes('DEPT')
+          const width = isLong ? 85 : 42
+          doc.setFontSize(8.5)
+          doc.setFont('helvetica', 'bold')
+          const valueLines = doc.splitTextToSize(m.value || '-', width - 4)
+          return { label: m.label.toUpperCase(), valueLines, width }
+        })
+
+        const rows: PdfMetaLayout[][] = []
+        let currentRow: PdfMetaLayout[] = []
+        let currentWidth = 0
+
+        metaItems.forEach((item) => {
+          if (currentWidth + item.width > 176 && currentRow.length > 0) {
+            rows.push(currentRow)
+            currentRow = []
+            currentWidth = 0
+          }
+          currentRow.push(item)
+          currentWidth += item.width
+        })
+        if (currentRow.length > 0) rows.push(currentRow)
+
+        let metaBoxHeight = 4
+        rows.forEach((row) => {
+          let maxLines = 1
+          row.forEach((item) => { maxLines = Math.max(maxLines, item.valueLines.length) })
+          metaBoxHeight += 4 + (maxLines * 3.8) + 2
+        })
+
+        // Draw Metadata Box with Smooth Rounded Corners (radius = 3mm)
         doc.setFillColor(248, 249, 250)
         doc.setDrawColor(233, 236, 239)
         doc.setLineWidth(0.3)
-        doc.roundedRect(14, y, 182, metaBoxHeight, 1.5, 1.5, 'FD')
+        doc.roundedRect(14, y, 182, metaBoxHeight, 3, 3, 'FD')
 
-        let mX = 18
-        let mY = y + 5
-        let colIdx = 0
+        let mY = y + 4.5
+        rows.forEach((row) => {
+          let mX = 18
+          let maxRowHeight = 0
+          row.forEach((item) => {
+            doc.setFont('helvetica', 'bold')
+            doc.setFontSize(6.5)
+            doc.setTextColor(120, 120, 120)
+            doc.text(item.label, mX, mY)
 
-        parsed.metadata.forEach((m) => {
-          doc.setFont('helvetica', 'bold')
-          doc.setFontSize(6.5)
-          doc.setTextColor(120, 120, 120)
-          doc.text(m.label.toUpperCase(), mX, mY)
+            doc.setFont('helvetica', 'bold')
+            doc.setFontSize(8.5)
+            doc.setTextColor(20, 20, 20)
 
-          doc.setFont('helvetica', 'bold')
-          doc.setFontSize(8.5)
-          doc.setTextColor(20, 20, 20)
-          const truncatedVal = m.value.length > 28 ? m.value.substring(0, 26) + '...' : m.value || '-'
-          doc.text(truncatedVal, mX, mY + 4.5)
+            let lineY = mY + 4
+            item.valueLines.forEach((line: string) => {
+              doc.text(line, mX, lineY)
+              lineY += 3.8
+            })
 
-          colIdx++
-          if (colIdx % 3 === 0) {
-            colIdx = 0
-            mX = 18
-            mY += 10
-          } else {
-            mX += 60
-          }
+            const itemHeight = 4 + (item.valueLines.length * 3.8)
+            maxRowHeight = Math.max(maxRowHeight, itemHeight)
+            mX += item.width
+          })
+          mY += maxRowHeight + 2
         })
 
         y += metaBoxHeight + 6
@@ -301,7 +333,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
           <Box p="md">
-            <Paper p="md" radius="xs" withBorder style={{ backgroundColor: 'var(--mantine-color-body)', boxShadow: 'var(--mantine-shadow-xs)' }}>
+            <Paper p="md" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)', boxShadow: 'var(--mantine-shadow-xs)' }}>
               <Stack gap="md">
                 {/* Header Title & Accent Line */}
                 <Box>
@@ -311,14 +343,14 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                   <Box style={{ height: '2px', backgroundColor: '#f59f00', marginTop: '4px', borderRadius: '1px' }} />
                 </Box>
 
-                {/* Metadata Banner */}
+                {/* Metadata Banner with Full Name Visibility and Smooth Rounded Corners */}
                 {parsed.metadata.length > 0 && (
-                  <Paper p="xs" px="sm" radius="xs" withBorder style={{ backgroundColor: 'var(--mantine-color-gray-0, var(--mantine-color-dark-6))', borderColor: 'var(--mantine-color-gray-2, var(--mantine-color-dark-4))' }}>
+                  <Paper p="xs" px="sm" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-gray-0, var(--mantine-color-dark-6))', borderColor: 'var(--mantine-color-gray-2, var(--mantine-color-dark-4))' }}>
                     <Group gap="md" align="flex-start" wrap="wrap">
                       {parsed.metadata.map((item, idx) => {
-                        const isLongField = item.label.toUpperCase().includes('NAME') || item.label.toUpperCase().includes('DOCTOR')
+                        const isNameOrDoctor = item.label.toUpperCase().includes('NAME') || item.label.toUpperCase().includes('DOCTOR') || item.label.toUpperCase().includes('DEPT')
                         return (
-                          <Box key={idx} style={{ flex: isLongField ? '1 1 200px' : '0 1 auto', minWidth: isLongField ? '180px' : '110px' }}>
+                          <Box key={idx} style={{ flex: isNameOrDoctor ? '1 1 240px' : '0 1 120px', minWidth: isNameOrDoctor ? '220px' : '110px' }}>
                             <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>{item.label}</Text>
                             <Text size="xs" fw={700} style={{ lineHeight: 1.3, wordBreak: 'break-word', whiteSpace: 'normal' }}>{item.value || '-'}</Text>
                           </Box>
@@ -333,7 +365,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                   parsed.categories.map((cat, catIdx) => (
                     <Box key={catIdx}>
                       <Group gap="xs" align="center" mb={6}>
-                        <Box style={{ width: '3px', height: '14px', backgroundColor: '#f59f00', borderRadius: '1px' }} />
+                        <Box style={{ width: '3px', height: '14px', backgroundColor: '#f59f00', borderRadius: '2px' }} />
                         <Text size="xs" fw={800} tt="uppercase" c="orange" style={{ letterSpacing: '0.04em' }}>
                           {cat.title}
                         </Text>
@@ -358,8 +390,10 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                 {/* Bottom-Right Physician Signature Block */}
                 {(parsed.categories.length > 0 || parsed.metadata.length > 0) && (
                   <Group justify="flex-end" mt="xl" pt="sm">
-                    <Stack gap={2} align="flex-end" style={{ width: '220px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
-                      <Text size="xs" fw={800} ta="right">{doctorName || parsed.doctorSignature || 'Authorized Physician'}</Text>
+                    <Stack gap={2} align="flex-end" style={{ width: '240px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
+                      <Text size="xs" fw={800} ta="right" style={{ wordBreak: 'break-word', whiteSpace: 'normal' }}>
+                        {doctorName || parsed.doctorSignature || 'Authorized Physician'}
+                      </Text>
                       <Text size="10px" c="dimmed" ta="right">Treating Physician / Authorized Signature</Text>
                     </Stack>
                   </Group>
