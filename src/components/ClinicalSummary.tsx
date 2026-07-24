@@ -41,9 +41,12 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
         for (let i = 0; i < tds.length; i++) {
           const bTag = tds[i].querySelector('b, strong')?.textContent?.trim()
           if (bTag && i + 1 < tds.length) {
+            const cleanLabel = bTag.replace(/:$/, '').trim()
             let val = tds[i + 1].textContent?.trim() || ''
             if (val.startsWith(':')) val = val.substring(1).trim()
-            metadata.push({ label: bTag.replace(/:$/, '').trim(), value: val.replace(/^&nbsp;/g, '').trim() })
+            if (!cleanLabel.toUpperCase().includes('PRINTED')) {
+              metadata.push({ label: cleanLabel, value: val.replace(/^&nbsp;/g, '').trim() })
+            }
             i++
           }
         }
