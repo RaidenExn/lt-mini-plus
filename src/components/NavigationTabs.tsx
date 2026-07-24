@@ -14,7 +14,6 @@ import { FileText, Zap, Activity, Sun, Moon, Settings } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { useThemeStore } from '../theme'
 import { AppCard } from './common/AppCard'
-
 import { useClaimHistory } from '../hooks/useClaimHistory'
 
 interface NavigationTabsProps {
@@ -23,7 +22,7 @@ interface NavigationTabsProps {
 
 function resolveRawQueueStatus(encounterData: any): string {
   if (!encounterData) return ''
-  const selected = encounterData.selected || encounterData.rcm?.selected || {}
+  const selected = encounterData.selected || {}
   const raw =
     selected.claim_queue_status ||
     selected.claim_queue ||
@@ -33,13 +32,10 @@ function resolveRawQueueStatus(encounterData: any): string {
     selected.activity_status
   if (raw && String(raw).trim() !== '') return String(raw).trim()
 
-  const detail = encounterData.rcm?.detail || {}
-  const flattened = encounterData.rcm?.flattened || {}
-  const activities = detail.activityWiseStatus || encounterData.activities || flattened.activity || []
+  const activities = encounterData.activities || []
   if (activities.length > 0) {
     const firstAct = activities[0]
-    if (firstAct.activity_status) return String(firstAct.activity_status).trim()
-    if (firstAct.status_desc) return String(firstAct.status_desc).trim()
+    return String(firstAct.activity_status || firstAct.status_desc || '').trim() || 'Open'
   }
   return 'Open'
 }
@@ -47,9 +43,7 @@ function resolveRawQueueStatus(encounterData: any): string {
 function resolveRawApptStatus(encounterData: any): string {
   if (!encounterData) return ''
   const selected = encounterData.selected || {}
-  if (selected.appointment_status) return String(selected.appointment_status).trim()
-  if (selected.app_status_desc) return String(selected.app_status_desc).trim()
-  return ''
+  return String(selected.appointment_status || selected.app_status_desc || '').trim()
 }
 
 export function NavigationTabs({ encounterData }: NavigationTabsProps) {
@@ -59,16 +53,11 @@ export function NavigationTabs({ encounterData }: NavigationTabsProps) {
   const computedColorScheme = useComputedColorScheme('dark')
   const isDark = computedColorScheme === 'dark'
 
-  const selected = encounterData?.selected || encounterData?.rcm?.selected
+  const selected = encounterData?.selected
   const rawMpi = selected?.mpi || selected?.MPI || selected?.patient_mpi || ''
   const rawApptStatus = resolveRawApptStatus(encounterData)
 
-  const claimHistory =
-    encounterData?.rcm?.detail?.claimHistory ||
-    encounterData?.rcm?.flattened?.history ||
-    encounterData?.claimHistory ||
-    []
-
+  const claimHistory = encounterData?.remittanceHistory || encounterData?.claimHistory || []
   const { lastFileMode } = useClaimHistory(claimHistory)
   const rawClaimQueueStatus = lastFileMode || resolveRawQueueStatus(encounterData)
 
