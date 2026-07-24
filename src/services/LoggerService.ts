@@ -18,7 +18,7 @@ class LoggerService {
   private logs: LogEntry[] = []
   private pendingBuffer: LogEntry[] = []
   private listeners = new Set<LogListener>()
-  private maxLogs = 500
+  private maxLogs = 200
   private initialized = false
   private flushTimer: any = null
 
@@ -168,6 +168,7 @@ class LoggerService {
   }
 
   private notify() {
+    if (this.listeners.size === 0) return
     const current = this.getLogs()
     this.listeners.forEach((l) => l(current))
   }

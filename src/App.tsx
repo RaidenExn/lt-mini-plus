@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { AppShell, AppShellHeader, AppShellMain, Text, Box, ScrollArea, Stack, Center, Flex, Group } from '@mantine/core'
 import { showToast } from './utils/toast'
 import { formatBytes } from './utils/formatters'
@@ -16,12 +16,13 @@ import { NavigationTabs } from './components/NavigationTabs'
 import { ActivitiesTable } from './components/ActivitiesTable'
 import { ClaimHistoryTable } from './components/ClaimHistoryTable'
 import { RemarksAndResubmissionsCard } from './components/RemarksAndResubmissionsCard'
-import { LogsView } from './components/LogsView'
 import { PatientBanner } from './components/PatientBanner'
 import { HeaderSearchBar } from './components/HeaderSearchBar'
 import { loggerService } from './services/LoggerService'
 import { useAppStore, getTabFromUrl } from './store/useAppStore'
 import { useThemeStore } from './theme'
+
+const LogsView = lazy(() => import('./components/LogsView').then((m) => ({ default: m.LogsView })))
 
 const fetchEncounter = async (query: string) => {
   const normalizedQuery = query.trim().toUpperCase()
@@ -239,12 +240,33 @@ export default function App() {
           </Flex>
         </AppShellHeader>
 
-        <AppShellMain h="calc(100dvh - 80px)" display="flex" style={{ overflow: 'hidden', flexDirection: 'column' }}>
-          {activeTab === 'logs' ? (
-            <Box p="md" style={{ flex: 1, overflow: 'hidden' }}>
+        <AppShellMain h="calc(100dvh - 80px)" display="flex" style={{ overflow: 'hidden', flexDirection: 'column', position: 'relative' }}>
+          {/* Logs Tab View - Lazy Loaded and Shown only when activeTab === 'logs' */}
+          <Box
+            p="md"
+            style={{
+              flex: 1,
+              overflow: 'hidden',
+              display: activeTab === 'logs' ? 'flex' : 'none',
+              flexDirection: 'column',
+              height: '100%'
+            }}
+          >
+            <Suspense
+              fallback={
+                <Center flex={1} h="100%">
+                  <Text size="xs" c="dimmed" fw={700}>
+                    Loading Logs System...
+                  </Text>
+                </Center>
+              }
+            >
               <LogsView />
-            </Box>
-          ) : !encounterData ? (
+            </Suspense>
+          </Box>
+
+          {/* Empty State when no encounter loaded and not on logs tab */}
+          {!encounterData && activeTab !== 'logs' ? (
             <Center flex={1} h="100%">
               <Stack align="center" gap="md">
                 <Database size={36} color="gray" style={{ opacity: 0.3 }} />
@@ -253,65 +275,84 @@ export default function App() {
                 </Text>
               </Stack>
             </Center>
-          ) : activeTab === 'activities' ? (
-            <Box p="md" style={{ flex: 1, overflowY: 'auto' }}>
-              <Stack gap="md">
-                <ActivitiesTable activities={encounterData.activities} claimHistory={encounterData.remittanceHistory} />
-                <RemarksAndResubmissionsCard
-                  remarks={encounterData.claimRemarks}
-                  resubmissions={encounterData.resubmissionFiles}
-                  resubmissionReasons={encounterData.resubmissionReasons}
-                  claimHistory={encounterData.remittanceHistory}
-                />
-                <ClaimHistoryTable claimHistory={encounterData.remittanceHistory} />
-              </Stack>
-            </Box>
           ) : (
-            <Flex
-              h="100%"
-              w="100%"
-              gap="md"
-              p="md"
-              align="stretch"
-              direction={{ base: 'column', md: 'row' }}
-              style={{ boxSizing: 'border-box' }}
-            >
-              <Box
-                w={{ base: '100%', md: '50%' }}
-                h={{ base: '50%', md: '100%' }}
-                display="flex"
-                style={{ flexDirection: 'column', overflow: 'hidden' }}
-              >
-                <ClinicalSummary
-                  encounterData={encounterData}
-                  getSummaryPdfUrl={(row) => ehrService.getSummaryPdfUrl(row)}
-                  openPdfInNewTab={openPdfInNewTab}
-                />
-              </Box>
-
-              <Box
-                w={{ base: '100%', md: '50%' }}
-                h={{ base: '50%', md: '100%' }}
-                display="flex"
-                style={{ flexDirection: 'column', overflow: 'hidden' }}
-              >
-                <ScrollArea h="100%" type="auto">
-                  <Stack gap="md" pb="xs">
-                    <ActiveDiagnoses diagnoses={encounterData.diagnoses} />
-                    <LabResults
-                      attachments={encounterData.attachments}
-                      openPdfInNewTab={openPdfInNewTab}
-                      selectedRow={encounterData.selected}
+            <>
+              {/* Activities Tab View - Kept mounted in DOM, toggled via display */}
+              {encounterData && (
+                <Box
+                  p="md"
+                  style={{
+                    flex: 1,
+                    overflowY: 'auto',
+                    display: activeTab === 'activities' ? 'block' : 'none',
+                    height: '100%'
+                  }}
+                >
+                  <Stack gap="md">
+                    <ActivitiesTable activities={encounterData.activities} claimHistory={encounterData.remittanceHistory} />
+                    <RemarksAndResubmissionsCard
+                      remarks={encounterData.claimRemarks}
+                      resubmissions={encounterData.resubmissionFiles}
+                      resubmissionReasons={encounterData.resubmissionReasons}
+                      claimHistory={encounterData.remittanceHistory}
                     />
-                    <VisitsTimeline
-                      visits={encounterData.visits}
-                      currentEncounter={activeEncounterNo}
-                      selectedRow={encounterData.selected}
-                    />
+                    <ClaimHistoryTable claimHistory={encounterData.remittanceHistory} />
                   </Stack>
-                </ScrollArea>
-              </Box>
-            </Flex>
+                </Box>
+              )}
+
+              {/* Overview Tab View - Kept mounted in DOM, toggled via display */}
+              {encounterData && (
+                <Flex
+                  h="100%"
+                  w="100%"
+                  gap="md"
+                  p="md"
+                  align="stretch"
+                  direction={{ base: 'column', md: 'row' }}
+                  style={{
+                    boxSizing: 'border-box',
+                    display: activeTab === 'overview' ? 'flex' : 'none'
+                  }}
+                >
+                  <Box
+                    w={{ base: '100%', md: '50%' }}
+                    h={{ base: '50%', md: '100%' }}
+                    display="flex"
+                    style={{ flexDirection: 'column', overflow: 'hidden' }}
+                  >
+                    <ClinicalSummary
+                      encounterData={encounterData}
+                      getSummaryPdfUrl={(row) => ehrService.getSummaryPdfUrl(row)}
+                      openPdfInNewTab={openPdfInNewTab}
+                    />
+                  </Box>
+
+                  <Box
+                    w={{ base: '100%', md: '50%' }}
+                    h={{ base: '50%', md: '100%' }}
+                    display="flex"
+                    style={{ flexDirection: 'column', overflow: 'hidden' }}
+                  >
+                    <ScrollArea h="100%" type="auto">
+                      <Stack gap="md" pb="xs">
+                        <ActiveDiagnoses diagnoses={encounterData.diagnoses} />
+                        <LabResults
+                          attachments={encounterData.attachments}
+                          openPdfInNewTab={openPdfInNewTab}
+                          selectedRow={encounterData.selected}
+                        />
+                        <VisitsTimeline
+                          visits={encounterData.visits}
+                          currentEncounter={activeEncounterNo}
+                          selectedRow={encounterData.selected}
+                        />
+                      </Stack>
+                    </ScrollArea>
+                  </Box>
+                </Flex>
+              )}
+            </>
           )}
         </AppShellMain>
       </AppShell>
