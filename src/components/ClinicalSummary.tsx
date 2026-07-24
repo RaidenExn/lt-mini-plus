@@ -15,6 +15,7 @@ interface SummaryCategory { title: string; fields: SummaryFieldItem[] }
 interface ParsedClinicalSummary { metadata: SummaryMetadataItem[]; categories: SummaryCategory[]; rawFallbackHtml?: string; doctorSignature?: string }
 
 const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
+const SIGNATURE_REGEX = /(Doctor\s*Signature|Authorized\s*Signature|Treating\s*Physician|Signature\s*:)/i
 
 function loadJsPdf(): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -87,12 +88,12 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
               .replace(/<table[\s\S]*?<\/table>/gi, (tbl) => new DOMParser().parseFromString(tbl, 'text/html').body.textContent || '')
 
             let cleanContent = new DOMParser().parseFromString(rawContent, 'text/html').body.textContent?.replace(/\n\s*\n/g, '\n').trim() || ''
-            cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim())).join('\n').trim()
+            cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim()) && !SIGNATURE_REGEX.test(l.trim())).join('\n').trim()
             if (cleanContent) fields.push({ label: fieldLabel, content: cleanContent })
           }
         } else {
           let cleanContent = new DOMParser().parseFromString(blockHtml, 'text/html').body.textContent?.replace(/\n\s*\n/g, '\n').trim() || ''
-          cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim())).join('\n').trim()
+          cleanContent = cleanContent.split('\n').filter((l) => !CATEGORY_NAMES_REGEX.test(l.trim()) && !SIGNATURE_REGEX.test(l.trim())).join('\n').trim()
           if (cleanContent) fields.push({ content: cleanContent })
         }
 
