@@ -229,7 +229,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       doc.line(14, y, 196, y)
       y += 6
 
-      // Metadata Banner Layout Computation
+      // Metadata Banner Layout Computation (Print Date Excluded)
       if (parsed.metadata.length > 0) {
         interface PdfMetaLayout { label: string; valueLines: string[]; width: number }
 
@@ -317,7 +317,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         y += 8
 
         for (const field of cat.fields) {
-          if (y > 255) {
+          if (y > 250) {
             doc.addPage()
             y = 14
           }
@@ -336,7 +336,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
           const lines = doc.splitTextToSize(field.content, 174)
           for (const line of lines) {
-            if (y > 260) {
+            if (y > 255) {
               doc.addPage()
               y = 14
             }
@@ -348,28 +348,27 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         y += 4
       }
 
-      // Bottom Right Signature Block
-      if (y > 255) {
-        doc.addPage()
-        y = 250
-      } else {
-        y = Math.max(y + 10, 250)
-      }
+      // Render Bottom-Right Signature on EVERY PAGE of the PDF
+      const totalPages = doc.getNumberOfPages()
+      for (let p = 1; p <= totalPages; p++) {
+        doc.setPage(p)
 
-      doc.setDrawColor(200, 200, 200)
-      doc.setLineWidth(0.3)
-      doc.line(135, y, 196, y)
+        const sigY = 278
+        doc.setDrawColor(220, 220, 220)
+        doc.setLineWidth(0.3)
+        doc.line(135, sigY - 5, 196, sigY - 5)
 
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(8.5)
-      doc.setTextColor(30, 30, 30)
-      doc.text(sigDetails?.name || 'Authorized Physician', 196, y + 4, { align: 'right' })
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(8.5)
+        doc.setTextColor(30, 30, 30)
+        doc.text(sigDetails?.name || 'Authorized Physician', 196, sigY, { align: 'right' })
 
-      if (sigDetails?.role) {
-        doc.setFont('helvetica', 'normal')
-        doc.setFontSize(7.5)
-        doc.setTextColor(120, 120, 120)
-        doc.text(sigDetails.role, 196, y + 8, { align: 'right' })
+        if (sigDetails?.role) {
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(7.5)
+          doc.setTextColor(120, 120, 120)
+          doc.text(sigDetails.role, 196, sigY + 4, { align: 'right' })
+        }
       }
 
       doc.save(`Clinical_Summary_${safeName}_${mpi || 'ENC'}.pdf`)
