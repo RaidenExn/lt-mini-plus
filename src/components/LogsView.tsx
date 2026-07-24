@@ -90,19 +90,49 @@ export function LogsView() {
   const getCategoryColor = (cat: LogCategory) => {
     switch (cat) {
       case 'HTTP':
-        return isDark ? 'blue.4' : 'blue.7'
+        return isDark ? 'teal.4' : 'teal.7'
       case 'UI':
-        return isDark ? 'violet.4' : 'violet.7'
+        return isDark ? 'grape.4' : 'grape.7'
       case 'DB':
-        return isDark ? 'orange.4' : 'orange.7'
+        return isDark ? 'cyan.4' : 'cyan.7'
       case 'INFO':
-        return isDark ? 'green.4' : 'green.7'
+        return isDark ? 'blue.4' : 'blue.7'
       case 'WARN':
-        return isDark ? 'yellow.5' : 'yellow.9'
+        return isDark ? 'yellow.4' : 'yellow.7'
       case 'ERROR':
         return isDark ? 'red.4' : 'red.7'
       default:
         return 'dimmed'
+    }
+  }
+
+  const formatLogDetails = (details?: string) => {
+    if (!details) return null
+    try {
+      const parsed = JSON.parse(details)
+      return (
+        <Text
+          component="div"
+          fz="10px"
+          c={isDark ? 'gray.5' : 'dark.3'}
+          pl="xs"
+          mt={2}
+          style={{
+            borderLeft: `2px solid ${isDark ? '#373a40' : '#dee2e6'}`,
+            fontFamily: 'monospace',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-all'
+          }}
+        >
+          {JSON.stringify(parsed, null, 2)}
+        </Text>
+      )
+    } catch {
+      return (
+        <Text component="span" c="dimmed" fz="10.5px">
+          {' '}({details})
+        </Text>
+      )
     }
   }
 
@@ -211,7 +241,7 @@ export function LogsView() {
               style={{
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
-                padding: '2px 0',
+                padding: '3px 0',
                 lineHeight: 1.45
               }}
             >
@@ -223,8 +253,8 @@ export function LogsView() {
               </Text>{' '}
               <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
                 {log.message}
-                {log.details ? ` (${log.details})` : ''}
               </Text>
+              {formatLogDetails(log.details)}
             </div>
           ))
         )}
