@@ -307,22 +307,49 @@ class LoggerService {
     return el.tagName.toLowerCase()
   }
 
+  private formatSize(bytes?: number | string | null): string {
+    if (!bytes) return ''
+    const num = typeof bytes === 'string' ? parseInt(bytes, 10) : bytes
+    if (isNaN(num) || num <= 0) return ''
+    if (num < 1024) return `${num} B`
+    if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`
+    return `${(num / (1024 * 1024)).toFixed(2)} MB`
+  }
+
+  private summarizeBody(body: any): string {
+    if (!body) return ''
+    try {
+      if (typeof body === 'string') {
+        const parsed = JSON.parse(body)
+        const keys = Object.keys(parsed)
+        if (keys.length > 0) return `[payload: ${keys.slice(0, 5).join(', ')}]`
+      }
+    } catch {}
+    return ''
+  }
+
   private setupFetchInterceptor() {
     if (typeof window === 'undefined' || !window.fetch) return
     const originalFetch = window.fetch
     const self = this
+
     window.fetch = async function (...args) {
       const startTime = performance.now()
       let url = ''
       let method = 'GET'
+      let bodySummary = ''
+
       try {
         if (typeof args[0] === 'string') url = args[0]
         else if (args[0] instanceof URL) url = args[0].toString()
         else if (args[0] && typeof args[0] === 'object' && 'url' in args[0]) url = (args[0] as Request).url
+
         if (args[1]?.method) method = args[1].method.toUpperCase()
+        if (args[1]?.body) bodySummary = self.summarizeBody(args[1].body)
       } catch {
         url = 'unknown'
       }
+
       let displayUrl = url
       try {
         const p = new URL(url, window.location.origin)
@@ -330,16 +357,38 @@ class LoggerService {
       } catch {
         /* keep raw */
       }
+
+      // Log outgoing request dispatch
+      self.log(
+        'HTTP',
+        `REQ → ${method} ${displayUrl}`,
+        bodySummary || undefined
+      )
+
       try {
         const response = await originalFetch.apply(this, args)
+        const duration = Math.round(performance.now() - startTime)
+        const encoding = response.headers.get('content-encoding') || 'uncompressed'
+        const rawLength = response.headers.get('content-length')
+        const formattedSize = self.formatSize(rawLength)
+
+        const compressionTag = encoding !== 'uncompressed' ? ` [${encoding.toUpperCase()}]` : ''
+        const sizeTag = formattedSize ? ` | ${formattedSize}` : ''
+        const statusText = `${response.status} ${response.statusText}`.trim()
+
         self.log(
           response.status >= 400 ? 'ERROR' : 'HTTP',
-          `${method} ${displayUrl}`,
-          `${response.status} (${Math.round(performance.now() - startTime)}ms)`
+          `RES ← ${method} ${displayUrl}`,
+          `${statusText} (${duration}ms)${compressionTag}${sizeTag}`
         )
         return response
       } catch (err: any) {
-        self.log('ERROR', `Failed ${method} ${displayUrl}`, err.message || 'Network Error')
+        const duration = Math.round(performance.now() - startTime)
+        self.log(
+          'ERROR',
+          `RES ✖ ${method} ${displayUrl}`,
+          `Failed (${duration}ms): ${err.message || 'Network Error'}`
+        )
         throw err
       }
     }
