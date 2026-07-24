@@ -1,3 +1,5 @@
+import { logDbService } from './LogDbService'
+
 export type LogCategory = 'HTTP' | 'UI' | 'DB' | 'INFO' | 'WARN' | 'ERROR'
 
 export interface LogEntry {
@@ -14,21 +16,45 @@ const NATIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 'labe
 
 class LoggerService {
   private logs: LogEntry[] = []
+  private pendingBuffer: LogEntry[] = []
   private listeners = new Set<LogListener>()
-  private maxLogs = 200
+  private maxLogs = 500
   private initialized = false
+  private flushTimer: any = null
 
-  init() {
+  async init() {
     if (this.initialized) return
     this.initialized = true
+
     this.setupFetchInterceptor()
     this.setupEventInterceptor()
     this.setupConsoleInterceptor()
+
+    // Restore persistent log entries from IndexedDB chunks on app startup
+    try {
+      const restored = await logDbService.getAllLogs()
+      if (restored && restored.length > 0) {
+        // Keep logs in chronological order (newest first in memory array)
+        this.logs = restored.reverse().slice(0, this.maxLogs)
+      }
+    } catch (e) {
+      console.warn('LoggerService: Failed to restore log history', e)
+    }
+
     this.log('INFO', 'Logger initialized. Live tracing active.')
+
+    // Setup unload handler to flush pending logs before page unload
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', () => this.flushPendingSync())
+    }
   }
 
   getLogs(): LogEntry[] {
     return [...this.logs]
+  }
+
+  async getStorageBytes(): Promise<number> {
+    return await logDbService.getStorageSize()
   }
 
   subscribe(listener: LogListener): () => void {
@@ -37,8 +63,14 @@ class LoggerService {
     return () => this.listeners.delete(listener)
   }
 
-  clear() {
+  async clear() {
     this.logs = []
+    this.pendingBuffer = []
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+    await logDbService.clearAll()
     this.notify()
   }
 
@@ -56,9 +88,83 @@ class LoggerService {
       message,
       details
     }
+
     this.logs.unshift(entry)
     if (this.logs.length > this.maxLogs) this.logs.length = this.maxLogs
+
+    this.pendingBuffer.push(entry)
+    this.scheduleFlush()
     this.notify()
+  }
+
+  private scheduleFlush() {
+    if (this.pendingBuffer.length >= 15) {
+      this.flushPending()
+      return
+    }
+
+    if (!this.flushTimer) {
+      this.flushTimer = setTimeout(() => {
+        this.flushPending()
+      }, 2000)
+    }
+  }
+
+  private async flushPending() {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+
+    if (this.pendingBuffer.length === 0) return
+
+    const chunkToSave = [...this.pendingBuffer]
+    this.pendingBuffer = []
+
+    await logDbService.saveChunk(chunkToSave)
+  }
+
+  private flushPendingSync() {
+    if (this.pendingBuffer.length === 0) return
+    const chunkToSave = [...this.pendingBuffer]
+    this.pendingBuffer = []
+    logDbService.saveChunk(chunkToSave)
+  }
+
+  exportLogs() {
+    const allLogs = [...this.logs].reverse() // Chronological order for export
+    const exportTime = new Date().toISOString().replace('T', ' ').substring(0, 19)
+    const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
+
+    const header = [
+      '================================================================================',
+      'LT-MINI CLINICAL PORTAL SYSTEM LOG EXPORT',
+      `App Name    : lt-mini (Lifetrenz Local Portal)`,
+      `App Version : v${appVersion}`,
+      `User Agent  : ${navigator.userAgent}`,
+      `Export Time : ${exportTime}`,
+      `Total Logs  : ${allLogs.length} entries`,
+      '================================================================================',
+      ''
+    ].join('\n')
+
+    const lines = allLogs.map((log) => {
+      const detailStr = log.details ? ` (${log.details})` : ''
+      return `[${log.timestamp}] [${log.category.padEnd(5)}] ${log.message}${detailStr}`
+    })
+
+    const fileContent = header + '\n' + lines.join('\n')
+    const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+
+    const dateSlug = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `lt-mini-logs-${dateSlug}.log`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
   }
 
   private notify() {
@@ -66,7 +172,7 @@ class LoggerService {
     this.listeners.forEach((l) => l(current))
   }
 
-  // ───────── D: Capture-phase window listeners (fires before React) ─────────
+  // ───────── Capture-phase window listeners ─────────
 
   private setupEventInterceptor() {
     if (typeof window === 'undefined') return
@@ -96,8 +202,6 @@ class LoggerService {
     }
   }
 
-  // ───────── B: No CSS selectors — native element detection ─────────
-
   private findInteractive(el: Element | null): Element | null {
     while (el) {
       if (NATIVE_TAGS.has(el.tagName.toLowerCase())) return el
@@ -116,8 +220,6 @@ class LoggerService {
     }
     return `value="${(el as HTMLSelectElement).value}"`
   }
-
-  // ───────── C: Functional chain label resolution ─────────
 
   private resolveLabel(el: Element): string {
     const pick = (...vals: (string | null | undefined | false)[]): string | null => {
@@ -147,8 +249,6 @@ class LoggerService {
 
     return el.tagName.toLowerCase()
   }
-
-  // ───────── Fetch interceptor (unchanged) ─────────
 
   private setupFetchInterceptor() {
     if (typeof window === 'undefined' || !window.fetch) return
@@ -187,8 +287,6 @@ class LoggerService {
       }
     }
   }
-
-  // ───────── Console interceptor (unchanged) ─────────
 
   private setupConsoleInterceptor() {
     if (typeof window === 'undefined') return

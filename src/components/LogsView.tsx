@@ -1,18 +1,30 @@
 import { useState, useEffect, useRef } from 'react'
-import { Box, Text, Group, Button, Center, Stack, useComputedColorScheme } from '@mantine/core'
+import { Box, Text, Group, Button, Center, Stack, Badge, Tooltip, useComputedColorScheme } from '@mantine/core'
 import { AppCard } from './common/AppCard'
-import { ArrowDown, Terminal, Activity } from 'lucide-react'
+import { ArrowDown, Terminal, Activity, Download, Trash2 } from 'lucide-react'
 import { loggerService, LogEntry, LogCategory } from '../services/LoggerService'
+import { formatBytes } from '../utils/formatters'
+import { showToast } from '../utils/toast'
 
 export function LogsView() {
   const computedColorScheme = useComputedColorScheme('dark')
   const isDark = computedColorScheme === 'dark'
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [storageBytes, setStorageBytes] = useState(0)
   const [isAtBottom, setIsAtBottom] = useState(true)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  const updateStorage = async () => {
+    const bytes = await loggerService.getStorageBytes()
+    setStorageBytes(bytes)
+  }
+
   useEffect(() => {
-    return loggerService.subscribe((updated) => setLogs([...updated].reverse()))
+    updateStorage()
+    return loggerService.subscribe((updated) => {
+      setLogs([...updated].reverse())
+      updateStorage()
+    })
   }, [])
 
   const handleScroll = () => {
@@ -34,7 +46,6 @@ export function LogsView() {
     }
   }, [logs, isAtBottom])
 
-  // Cmd+A / Ctrl+A handler: Selects ONLY the log container text
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
@@ -47,6 +58,33 @@ export function LogsView() {
         sel.addRange(range)
       }
     }
+  }
+
+  const handleClearLogs = async () => {
+    await loggerService.clear()
+    setStorageBytes(0)
+    showToast({
+      title: 'Logs Cleared',
+      message: 'All system logs have been purged from memory and storage.',
+      tone: 'ok'
+    })
+  }
+
+  const handleExportLogs = () => {
+    if (logs.length === 0) {
+      showToast({
+        title: 'Export Skipped',
+        message: 'No log entries available to export.',
+        tone: 'warning'
+      })
+      return
+    }
+    loggerService.exportLogs()
+    showToast({
+      title: 'Logs Exported',
+      message: `Downloaded .log file containing ${logs.length} system entries.`,
+      tone: 'ok'
+    })
   }
 
   const getCategoryColor = (cat: LogCategory) => {
@@ -68,6 +106,8 @@ export function LogsView() {
     }
   }
 
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
+
   return (
     <AppCard
       p={0}
@@ -80,7 +120,7 @@ export function LogsView() {
         overflow: 'hidden'
       }}
     >
-      {/* Header bar matching rest of UI cards */}
+      {/* Header bar with App Running indicator and right-aligned Clear/Export buttons */}
       <Group
         justify="space-between"
         align="center"
@@ -90,11 +130,49 @@ export function LogsView() {
         pb="xs"
         style={{ borderBottom: '1px solid var(--mantine-color-border)' }}
       >
-        <Group gap="xs">
+        <Group gap="xs" wrap="nowrap">
           <Activity size={14} color="orange" />
           <Text size="xs" fw={800}>
             SYSTEM LOGS
           </Text>
+          <Badge size="xs" variant="light" color="orange" fz={10}>
+            lt-mini v{appVersion}
+          </Badge>
+          <Badge size="xs" variant="outline" color={storageBytes > 900000 ? 'red' : 'gray'} fz={10}>
+            {formatBytes(storageBytes)} / 1MB DB
+          </Badge>
+        </Group>
+
+        <Group gap="xs" wrap="nowrap">
+          <Tooltip label="Export all system logs as a .log file" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+            <Button
+              size="xxs"
+              variant="outline"
+              color="blue"
+              leftSection={<Download size={11} />}
+              onClick={handleExportLogs}
+              fz={10}
+              h={22}
+              px={8}
+            >
+              Export Logs
+            </Button>
+          </Tooltip>
+
+          <Tooltip label="Clear all live and persistent system logs" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+            <Button
+              size="xxs"
+              variant="outline"
+              color="red"
+              leftSection={<Trash2 size={11} />}
+              onClick={handleClearLogs}
+              fz={10}
+              h={22}
+              px={8}
+            >
+              Clear Logs
+            </Button>
+          </Tooltip>
         </Group>
       </Group>
 
@@ -111,7 +189,7 @@ export function LogsView() {
         style={{
           flex: 1,
           overflowY: 'auto',
-          overflowX: 'hidden', // Prevent horizontal scrolling
+          overflowX: 'hidden',
           outline: 'none',
           userSelect: 'text'
         }}
