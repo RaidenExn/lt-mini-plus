@@ -216,7 +216,7 @@ class LoggerService {
     if (t !== 'input' && t !== 'select') return ''
     if (t === 'input') {
       const inp = el as HTMLInputElement
-      return inp.type === 'checkbox' ? `checked=${inp.checked}` : `value="${inp.value.substring(0, 30)}"`
+      return inp.type === 'checkbox' ? `checked=${inp.checked}` : `value="${inp.value}"`
     }
     return `value="${(el as HTMLSelectElement).value}"`
   }
@@ -240,11 +240,11 @@ class LoggerService {
         .filter(Boolean) || [])
     )
 
-    if (label) return label.length > 50 ? label.substring(0, 47) + '...' : label
+    if (label) return label
 
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       const a = p.getAttribute('aria-label') || p.getAttribute('title')
-      if (a) return a.length > 50 ? a.substring(0, 47) + '...' : a
+      if (a) return a
     }
 
     return el.tagName.toLowerCase()
