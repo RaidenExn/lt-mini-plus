@@ -33,9 +33,21 @@ class EhrService {
     }
   }
 
+  private pruneNullKeys(obj: any): any {
+    if (obj === null || typeof obj !== 'object') return obj
+    if (Array.isArray(obj)) return obj.map((i) => this.pruneNullKeys(i))
+    const result: any = {}
+    for (const [key, val] of Object.entries(obj)) {
+      if (val !== null && val !== undefined) {
+        result[key] = typeof val === 'object' ? this.pruneNullKeys(val) : val
+      }
+    }
+    return result
+  }
+
   private serviceEnvelope(body: any): any {
     return {
-      body,
+      body: this.pruneNullKeys(body),
       head: {
         reqtime: new Date().toDateString(),
         srvseqno: '',
