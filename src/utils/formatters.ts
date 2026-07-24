@@ -42,4 +42,28 @@ export function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
 }
 
-export { resolveRealEncounterStartTime } from '../../../shared/utils/helpers'
+export function resolveRealEncounterStartTime(row: any): string {
+  if (!row) return '-'
+
+  const arrivedOn = (row.arrived_on || row.encounter_start_time || row.transact_date || '').trim()
+  if (arrivedOn && arrivedOn !== '-') {
+    const match = arrivedOn.match(/^(\d{2})[-/](\d{2})[-/](\d{4})\s+(\d{2}):(\d{2})/)
+    if (match) {
+      return `${match[1]}/${match[2]}/${match[3]} ${match[4]}:${match[5]}`
+    }
+  }
+
+  const arrDate = (row.arriv_date || row.arrived_date || '').trim()
+  const arrTime = (row.arriv_time || row.arrived_time || '').trim()
+  if (arrDate && arrTime) {
+    const cleanDate = arrDate.replace(/-/g, '/')
+    return `${cleanDate} ${arrTime}`
+  }
+
+  const fallback = row.app_date_time || row.appointment_time || row.enc_date || row.start_date
+  if (fallback && String(fallback).trim() && String(fallback).trim() !== '-') {
+    return String(fallback).trim()
+  }
+
+  return '-'
+}
