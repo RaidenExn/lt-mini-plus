@@ -169,14 +169,22 @@ export function NavigationTabs({ encounterData }: NavigationTabsProps) {
           >
             <Button
               onClick={toggleTheme}
-              variant="subtle"
+              variant="outline"
               color="gray"
               size="xs"
-              h={24}
-              px={8}
+              h={26}
+              px={10}
               fz={11}
               fw={700}
               leftSection={isDark ? <Moon size={12} /> : <Sun size={12} />}
+              style={{
+                borderColor: 'var(--mantine-color-border)',
+                lineHeight: '1'
+              }}
+              styles={{
+                inner: { overflow: 'visible' },
+                label: { overflow: 'visible', whiteSpace: 'nowrap' }
+              }}
             >
               {isDark ? 'Dark' : 'Light'}
             </Button>
