@@ -27,12 +27,16 @@ const fetchEncounter = async (query: string) => {
   const normalizedQuery = query.trim().toUpperCase()
   if (!normalizedQuery) return null
 
+  const startTime = performance.now()
+
   const cached = await dbService.getEncounter(normalizedQuery)
   if (cached) {
+    const durationMs = Math.round(performance.now() - startTime)
     return {
       bundle: cached.data,
       isCached: true,
-      sizeBytes: cached.sizeBytes
+      sizeBytes: cached.sizeBytes,
+      durationMs
     }
   }
 
@@ -44,11 +48,13 @@ const fetchEncounter = async (query: string) => {
   const canonicalId = String(resolvedRow.display_encounter_configno || normalizedQuery).toUpperCase()
 
   const sizeBytes = await dbService.storeEncounter(canonicalId, patientName, bundle)
+  const durationMs = Math.round(performance.now() - startTime)
 
   return {
     bundle,
     isCached: false,
-    sizeBytes
+    sizeBytes,
+    durationMs
   }
 }
 
@@ -119,18 +125,22 @@ export default function App() {
 
     loadCachedList()
 
+    const formattedTime = data.durationMs >= 1000 
+      ? `${(data.durationMs / 1000).toFixed(2)}s` 
+      : `${data.durationMs}ms`
+
     if (data.isCached) {
       showToast({
         id: `encounter-loaded-${encId}`,
         title: 'Loaded From Local DB',
-        message: `Loaded record for ${encId} instantly (0ms retrieval / ${formatBytes(data.sizeBytes)}).`,
+        message: `Loaded record for ${encId} in ${formattedTime} (${formatBytes(data.sizeBytes)}).`,
         tone: 'ok'
       })
     } else {
       showToast({
         id: `encounter-fetched-${encId}`,
         title: 'Loaded From EMR Server',
-        message: `Fetched record for ${encId} from remote EHR server.`,
+        message: `Fetched record for ${encId} from remote EHR server in ${formattedTime}.`,
         tone: 'ok'
       })
     }
