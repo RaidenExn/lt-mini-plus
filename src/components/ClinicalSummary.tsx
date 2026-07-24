@@ -16,7 +16,7 @@ interface ParsedClinicalSummary { metadata: SummaryMetadataItem[]; categories: S
 
 const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
 const SIGNATURE_REGEX = /(Doctor\s*Signature|Authorized\s*Signature|Treating\s*Physician|Signature\s*:)/i
-const RAW_SIGNATURE_LINE_REGEX = /^(Dr\.?\s+[A-Za-z\s.]+|Consultant|Specialist|Physician|Signature\s*:)/i
+const RAW_SIGNATURE_LINE_REGEX = /^(Dr\.?\s+[A-Za-z\s.]+|Consultant|Specialist|Physician|Surgeon|Signature\s*:)/i
 
 function loadJsPdf(): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -55,12 +55,19 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
       }
     }
 
-    // Extract raw signature table/text
+    // Extract raw signature table/text with internal line breaks preserved
     let doctorSignature = ''
     for (let i = tables.length - 1; i >= 0; i--) {
-      const tText = tables[i].textContent?.trim() || ''
-      if (tText.includes('Signature') || tText.includes('Dr.') || tText.includes('Doctor') || tText.includes('Consultant') || tables[i].getAttribute('align') === 'right') {
-        doctorSignature = tText.replace(/\s+/g, ' ').trim()
+      const tbl = tables[i]
+      const tText = tbl.textContent?.trim() || ''
+      if (tText.includes('Signature') || tText.includes('Dr.') || tText.includes('Doctor') || tText.includes('Consultant') || tbl.getAttribute('align') === 'right') {
+        const htmlInner = tbl.innerHTML
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<\/p>/gi, '\n')
+          .replace(/<\/tr>/gi, '\n')
+          .replace(/<\/td>/gi, '\n')
+        const plainText = new DOMParser().parseFromString(htmlInner, 'text/html').body.textContent || ''
+        doctorSignature = plainText.split('\n').map((s) => s.trim()).filter(Boolean).join('\n')
         break
       }
     }
@@ -138,23 +145,39 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
 }
 
 function parseSignatureDetails(rawSig?: string, fallbackDoctor?: string) {
-  const text = (rawSig || fallbackDoctor || '').replace(/\s+/g, ' ').trim()
-  if (!text) return null
+  if (rawSig) {
+    const lines = rawSig.split('\n').map((l) => l.trim()).filter(Boolean)
+    if (lines.length >= 2) {
+      return { name: lines[0], role: lines.slice(1).join(' ') }
+    }
 
-  const drMatch = text.match(/(Dr\.?\s+[A-Za-z\s.]+)/i)
-  if (drMatch) {
-    const drName = drMatch[0].trim()
-    let role = text.replace(drName, '').replace(/^Signature\s*:?/i, '').replace(/Doctor\s*Signature:?/i, '').trim()
-    return { name: drName, role }
+    const text = lines[0] || ''
+    const roleRegex = /(Consultant|Specialist|Physician|Surgeon|Officer|Doctor|HOD|Registrar|Practitioner|Dentist|Pediatrician|Cardiologist|Gynecologist|Orthopedic|Neurologist|Dermatologist|Psychiatrist|Anesthetist|Radiologist|Pathologist|Ophthalmologist|ENT|Urologist|Oncologist|Nephrologist|Gastroenterologist)/i
+    const roleMatch = text.match(roleRegex)
+    if (roleMatch) {
+      const roleIndex = text.indexOf(roleMatch[0])
+      const name = text.substring(0, roleIndex).trim()
+      const role = text.substring(roleIndex).trim()
+      if (name) return { name, role }
+    }
+
+    if (fallbackDoctor && text.includes(fallbackDoctor)) {
+      const name = fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`
+      const role = text.replace(fallbackDoctor, '').trim()
+      return { name, role }
+    }
+
+    return { name: text, role: '' }
   }
 
   if (fallbackDoctor) {
-    const name = fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`
-    let role = text.replace(fallbackDoctor, '').replace(/^Signature\s*:?/i, '').replace(/Doctor\s*Signature:?/i, '').trim()
-    return { name, role }
+    return {
+      name: fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`,
+      role: 'Consultant'
+    }
   }
 
-  return { name: text, role: '' }
+  return null
 }
 
 export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
@@ -429,7 +452,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
               <Text size="xs" c="dimmed" ta="center" py="md">No clinical summary recorded.</Text>
             )}
 
-            {/* Bottom-Right Signature Block: Dr's Name in Bold, Role/Consultant in Normal Font Underneath */}
+            {/* Bottom-Right Signature Block: Line 1 = Doctor Name (Bold), Line 2 = Role (Normal Font Underneath) */}
             {sigDetails && (
               <Group justify="flex-end" mt="lg" pb="xs">
                 <Stack gap={2} align="flex-end" style={{ borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px', minWidth: '180px' }}>
