@@ -1,56 +1,111 @@
-import { useEffect } from "react";
+import { useEffect } from 'react'
 import {
   Box,
   Tabs,
   Group,
   Button,
   ActionIcon,
+  Text,
   Tooltip,
   useMantineColorScheme,
-  useComputedColorScheme,
-} from "@mantine/core";
-import { FileText, Zap, Activity, Sun, Moon, Settings } from "lucide-react";
-import { useAppStore } from "../store/useAppStore";
+  useComputedColorScheme
+} from '@mantine/core'
+import { FileText, Zap, Activity, Sun, Moon, Settings } from 'lucide-react'
+import { useAppStore } from '../store/useAppStore'
+import { useThemeStore } from '../theme'
+import { AppCard } from './common/AppCard'
 
-export function NavigationTabs() {
-  const { activeTab, setActiveTab, setShowSettings } = useAppStore();
-  const primaryColor = useAppStore((state: any) => state.primaryColor);
-  const showLogsTab = useAppStore((state: any) => state.showLogsTab);
-  const { setColorScheme } = useMantineColorScheme();
-  const computedColorScheme = useComputedColorScheme("dark");
-  const isDark = computedColorScheme === "dark";
+import { useClaimHistory } from '../hooks/useClaimHistory'
+
+interface NavigationTabsProps {
+  encounterData?: any
+}
+
+function resolveRawQueueStatus(encounterData: any): string {
+  if (!encounterData) return ''
+  const selected = encounterData.selected || encounterData.rcm?.selected || {}
+  const raw =
+    selected.claim_queue_status ||
+    selected.claim_queue ||
+    selected.claim_status ||
+    selected.queue_status ||
+    selected.activity_status_desc ||
+    selected.activity_status
+  if (raw && String(raw).trim() !== '') return String(raw).trim()
+
+  const detail = encounterData.rcm?.detail || {}
+  const flattened = encounterData.rcm?.flattened || {}
+  const activities = detail.activityWiseStatus || encounterData.activities || flattened.activity || []
+  if (activities.length > 0) {
+    const firstAct = activities[0]
+    if (firstAct.activity_status) return String(firstAct.activity_status).trim()
+    if (firstAct.status_desc) return String(firstAct.status_desc).trim()
+  }
+  return 'Open'
+}
+
+function resolveRawApptStatus(encounterData: any): string {
+  if (!encounterData) return ''
+  const selected = encounterData.selected || {}
+  if (selected.appointment_status) return String(selected.appointment_status).trim()
+  if (selected.app_status_desc) return String(selected.app_status_desc).trim()
+  return ''
+}
+
+export function NavigationTabs({ encounterData }: NavigationTabsProps) {
+  const { activeTab, setActiveTab, setShowSettings } = useAppStore()
+  const primaryColor = useThemeStore((state) => state.primaryColor)
+  const { setColorScheme } = useMantineColorScheme()
+  const computedColorScheme = useComputedColorScheme('dark')
+  const isDark = computedColorScheme === 'dark'
+
+  const selected = encounterData?.selected || encounterData?.rcm?.selected
+  const rawMpi = selected?.mpi || selected?.MPI || selected?.patient_mpi || ''
+  const rawApptStatus = resolveRawApptStatus(encounterData)
+
+  const claimHistory =
+    encounterData?.rcm?.detail?.claimHistory ||
+    encounterData?.rcm?.flattened?.history ||
+    encounterData?.claimHistory ||
+    []
+
+  const { lastFileMode } = useClaimHistory(claimHistory)
+  const rawClaimQueueStatus = lastFileMode || resolveRawQueueStatus(encounterData)
 
   // Auto switch theme if system OS theme changes while app is running
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
     const handleSystemThemeChange = (e: MediaQueryListEvent) => {
-      setColorScheme(e.matches ? "dark" : "light");
-    };
-    mediaQuery.addEventListener("change", handleSystemThemeChange);
-    return () => mediaQuery.removeEventListener("change", handleSystemThemeChange);
-  }, [setColorScheme]);
+      setColorScheme(e.matches ? 'dark' : 'light')
+    }
+    mediaQuery.addEventListener('change', handleSystemThemeChange)
+    return () => mediaQuery.removeEventListener('change', handleSystemThemeChange)
+  }, [setColorScheme])
 
   const toggleTheme = () => {
-    setColorScheme(isDark ? "light" : "dark");
-  };
+    setColorScheme(isDark ? 'light' : 'dark')
+  }
 
   return (
-    <Box px="md" h="100%" display="flex" style={{ alignItems: "center" }}>
-      <Group justify="space-between" align="center" style={{ width: "100%" }}>
+    <Box px={0} h="100%" display="flex" style={{ alignItems: 'center', width: '100%' }}>
+      <Group justify="space-between" align="center" wrap="nowrap" style={{ width: '100%' }}>
         <Tabs
           value={activeTab}
-          onChange={(val) => val && setActiveTab(val)}
+          onChange={(val) => {
+            if (!val) return
+            setActiveTab(val)
+          }}
           variant="outline"
           color={primaryColor}
           styles={{
             tab: {
-              padding: "5px 14px",
-              fontSize: "11.5px",
+              padding: '5px 14px',
+              fontSize: '11.5px',
               fontWeight: 800,
-              letterSpacing: "0.04em",
-              height: "32px",
+              letterSpacing: '0.04em',
+              height: '32px'
             },
-            list: { borderBottom: "none" },
+            list: { borderBottom: 'none' }
           }}
         >
           <Tabs.List>
@@ -66,21 +121,58 @@ export function NavigationTabs() {
             >
               ACTIVITIES
             </Tabs.Tab>
-            {showLogsTab && (
-              <Tabs.Tab
-                value="logs"
-                leftSection={<Activity size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}
-              >
-                LOGS
-              </Tabs.Tab>
-            )}
+            <Tabs.Tab
+              value="logs"
+              leftSection={<Activity size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}
+            >
+              LOGS
+            </Tabs.Tab>
           </Tabs.List>
         </Tabs>
 
-        <Group gap="xs">
-          {/* Single Small Theme Toggle Button with Icon and Text */}
+        <Group gap="xs" align="center" wrap="nowrap">
+          {(rawMpi || rawApptStatus || rawClaimQueueStatus) && (
+            <AppCard px="xs" py={1} style={{ height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Group gap={6} align="center" wrap="nowrap">
+                {rawMpi && (
+                  <Tooltip label={`MPI: ${rawMpi}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                    <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
+                      MPI: <Text component="span" fw={500}>{rawMpi}</Text>
+                    </Text>
+                  </Tooltip>
+                )}
+
+                {rawMpi && (rawApptStatus || rawClaimQueueStatus) && (
+                  <Text size="xs" c="dimmed" style={{ opacity: 0.4, flexShrink: 0 }}>|</Text>
+                )}
+
+                {rawApptStatus && (
+                  <Tooltip label={`Appointment Status: ${rawApptStatus}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                    <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
+                      Appointment Status: <Text component="span" fw={500}>{rawApptStatus}</Text>
+                    </Text>
+                  </Tooltip>
+                )}
+
+                {rawApptStatus && rawClaimQueueStatus && (
+                  <Text size="xs" c="dimmed" style={{ opacity: 0.4, flexShrink: 0 }}>
+                    |
+                  </Text>
+                )}
+
+                {rawClaimQueueStatus && (
+                  <Tooltip label={`Claim Queue Status: ${rawClaimQueueStatus}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                    <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
+                      Claim Queue: <Text component="span" fw={500}>{rawClaimQueueStatus}</Text>
+                    </Text>
+                  </Tooltip>
+                )}
+              </Group>
+            </AppCard>
+          )}
+
           <Tooltip
-            label={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
+            label={`Switch to ${isDark ? 'Light' : 'Dark'} Mode`}
             openDelay={0}
             closeDelay={0}
             withinPortal
@@ -97,7 +189,7 @@ export function NavigationTabs() {
               fw={700}
               leftSection={isDark ? <Moon size={12} /> : <Sun size={12} />}
             >
-              {isDark ? "Dark" : "Light"}
+              {isDark ? 'Dark' : 'Light'}
             </Button>
           </Tooltip>
 
@@ -109,5 +201,5 @@ export function NavigationTabs() {
         </Group>
       </Group>
     </Box>
-  );
+  )
 }

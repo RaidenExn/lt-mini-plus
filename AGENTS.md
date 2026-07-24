@@ -1,6 +1,6 @@
 # 🤖 AGENTS.md — Coding Guidelines for AI Agents
 
-Welcome, AI Agent. This document is the authoritative rulebook for contributing to this project. Follow these rules unless the user explicitly instructs otherwise.
+Welcome, AI Agent. This document is the authoritative rulebook for contributing to **lt-mini** (`mini-pages-app`). Follow these rules unless the user explicitly instructs otherwise.
 
 ---
 
@@ -8,9 +8,23 @@ Welcome, AI Agent. This document is the authoritative rulebook for contributing 
 
 ```mermaid
 graph TD
-  App[src/App.tsx - Main Shell] --> Header[Header Section]
+  App[src/App.tsx - Main Shell] --> Header[Patient Header & Search Banner]
+  App --> Nav[src/components/NavigationTabs.tsx]
+  App --> Visits[src/components/VisitsTimeline.tsx]
+  App --> Claims[src/components/ClaimHistoryTable.tsx]
+  App --> Activities[src/components/ActivitiesTable.tsx]
+  App --> Diagnoses[src/components/ActiveDiagnoses.tsx]
+  App --> Remarks[src/components/RemarksAndResubmissionsCard.tsx]
+  App --> Labs[src/components/LabResults.tsx]
   App --> Summary[src/components/ClinicalSummary.tsx]
+  App --> Extraction[src/components/BulkExtractionPanel.tsx]
+  App --> Logs[src/components/LogsView.tsx]
   App --> Settings[src/components/SettingsModal.tsx]
+
+  App --> Queries[src/hooks/usePortalQueries.ts]
+  App --> State[src/hooks/usePortalState.ts]
+  App --> Sync[src/hooks/useEncounterSync.ts]
+
   App --> DB[src/services/BrowserDbService.ts]
   App --> EHR[src/services/EhrService.ts]
 ```
@@ -26,6 +40,8 @@ Keep this diagram synchronized with the actual codebase.
 * Prefer incremental improvements over large rewrites.
 * Follow existing project conventions before introducing new ones.
 * Never fabricate results, successful builds, passing tests, or completed verification.
+* **Raw Data Preservation**: When mapping coded/typed values to display labels (e.g., `status_id → source label`, `resubmit_reason_type → correction type`), never silently drop unmapped values. If a value doesn't match a known hardcoded mapping, show the raw value as-is instead of omitting it or defaulting to an empty string.
+* **Real Encounter Start Time & Raw Queue Status**: Always prioritize real check-in **Encounter Start Times** (`arrived_on`, `arriv_date` + `arriv_time`, `transact_date`) over static appointment booking timestamps (`app_date_time`). For Appointment Status and Claim Queue Status UI badges, always render the exact raw activity/EHR string as-is without custom text transformation or altered labels.
 
 ---
 
@@ -49,6 +65,7 @@ Each file, component, hook, service, and utility should have one clear responsib
 * Prefer reusable hooks and helper components.
 * Avoid deeply nested components.
 * Extract repeated logic instead of duplicating code.
+* Use native Mantine `<Text truncate>` or `<Tooltip>` for text truncation (do NOT introduce legacy truncation libraries like `react-middle-truncate` or `TextMiddleEllipsis`).
 
 ---
 
@@ -84,7 +101,7 @@ Documentation must always reflect the current project structure.
 
 ## Modern by Default
 
-Always use modern, stable, production-ready technologies.
+Always use modern, stable, production-ready technologies (React 19, Mantine v9, Vite 8).
 
 * Use the latest stable versions of frameworks, libraries, SDKs, tooling, and language features.
 * Prefer current best practices over legacy approaches.
@@ -132,7 +149,7 @@ Before creating a new:
 * type
 * constant
 
-search the repository for an existing implementation.
+search the repository for an existing implementation or check `shared/utils/helpers.ts`.
 
 Prefer extension over duplication.
 
@@ -344,11 +361,3 @@ Before finishing, verify:
 * No unnecessary dependencies introduced.
 * Modern, stable technologies and best practices were used.
 * Changes are minimal, maintainable, and production-ready.
-
-When making decisions:
-
-* Prefer consistency over novelty.
-* Prefer simplicity over complexity.
-* Prefer incremental improvement over replacement.
-* Prefer truth over optimism.
-* Prefer maintainability over short-term convenience.

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo } from 'react'
 import {
   Modal,
   Group,
@@ -12,71 +12,111 @@ import {
   ActionIcon,
   Tooltip,
   Tabs,
-  Switch,
   UnstyledButton,
-  Box,
-} from "@mantine/core";
-import { Database, Trash2, Settings, Palette, Check } from "lucide-react";
-import { useAppStore } from "../store/useAppStore";
-import { showToast } from "../utils/toast";
+  Slider,
+  Box
+} from '@mantine/core'
+import { Database, Trash2, Settings, Palette, Check } from 'lucide-react'
+import { useAppStore } from '../store/useAppStore'
+import { useThemeStore, ACCENT_COLORS, MantineTokenSize } from '../theme'
+import { showToast } from '../utils/toast'
 
-const ACCENT_COLORS = [
-  { name: "Orange", value: "orange" },
-  { name: "Blue", value: "blue" },
-  { name: "Teal", value: "teal" },
-  { name: "Green", value: "green" },
-  { name: "Violet", value: "violet" },
-  { name: "Cyan", value: "cyan" },
-  { name: "Red", value: "red" },
-  { name: "Indigo", value: "indigo" },
-];
+const TOKEN_LIST: MantineTokenSize[] = ['xs', 'sm', 'md', 'lg']
+const tokenToIndex = (token: MantineTokenSize): number => Math.max(0, TOKEN_LIST.indexOf(token))
+const indexToToken = (idx: number): MantineTokenSize => TOKEN_LIST[idx] || 'sm'
+const SLIDER_MARKS = [
+  { value: 0, label: 'XS' },
+  { value: 1, label: 'SM' },
+  { value: 2, label: 'MD' },
+  { value: 3, label: 'LG' }
+]
+
+interface TokenSliderProps {
+  label: string
+  value: MantineTokenSize
+  onChange: (val: MantineTokenSize) => void
+  color: string
+}
+
+function TokenSlider({ label, value, onChange, color }: TokenSliderProps) {
+  return (
+    <Box pb="xs">
+      <Group justify="space-between" align="center" mb="xs">
+        <Text size="xs" fw={700}>
+          {label}
+        </Text>
+        <Badge color={color} size="xs" variant="light" radius="xs" fw={800}>
+          {value.toUpperCase()}
+        </Badge>
+      </Group>
+      <Box px="xs" pb="xs">
+        <Slider
+          min={0}
+          max={3}
+          step={1}
+          value={tokenToIndex(value)}
+          onChange={(val) => onChange(indexToToken(val))}
+          marks={SLIDER_MARKS}
+          label={(val) => ['XS', 'SM', 'MD', 'LG'][val] || ''}
+          color={color}
+          size="xs"
+          thumbSize={16}
+          styles={{
+            markLabel: { fontSize: '9.5px', fontWeight: 700, marginTop: 4 }
+          }}
+        />
+      </Box>
+    </Box>
+  )
+}
 
 export function SettingsModal() {
-  const showSettings = useAppStore((state: any) => state.showSettings);
-  const setShowSettings = useAppStore((state: any) => state.setShowSettings);
-  const cachedList = useAppStore((state: any) => state.cachedList);
-  const removeCachedItem = useAppStore((state: any) => state.removeCachedItem);
-  const clearAllCache = useAppStore((state: any) => state.clearAllCache);
-  const primaryColor = useAppStore((state: any) => state.primaryColor);
-  const setPrimaryColor = useAppStore((state: any) => state.setPrimaryColor);
-  const showLogsTab = useAppStore((state: any) => state.showLogsTab);
-  const setShowLogsTab = useAppStore((state: any) => state.setShowLogsTab);
+  const showSettings = useAppStore((state: any) => state.showSettings)
+  const setShowSettings = useAppStore((state: any) => state.setShowSettings)
+  const cachedList = useAppStore((state: any) => state.cachedList)
+  const removeCachedItem = useAppStore((state: any) => state.removeCachedItem)
+  const clearAllCache = useAppStore((state: any) => state.clearAllCache)
+
+  const primaryColor = useThemeStore((state) => state.primaryColor)
+  const setPrimaryColor = useThemeStore((state) => state.setPrimaryColor)
+  const radius = useThemeStore((state) => state.radius)
+  const setRadius = useThemeStore((state) => state.setRadius)
+  const fontSize = useThemeStore((state) => state.fontSize)
+  const setFontSize = useThemeStore((state) => state.setFontSize)
+  const density = useThemeStore((state) => state.density)
+  const setDensity = useThemeStore((state) => state.setDensity)
 
   const totalCacheBytes = useMemo(() => {
-    return cachedList.reduce((sum: number, item: any) => sum + (item.sizeBytes || 0), 0);
-  }, [cachedList]);
+    return cachedList.reduce((sum: number, item: any) => sum + (item.sizeBytes || 0), 0)
+  }, [cachedList])
 
   const formatSize = (bytes: number) => {
-    if (!bytes || bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
+    if (!bytes || bytes === 0) return '0 B'
+    const k = 1024
+    const sizes = ['B', 'KB', 'MB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  }
 
   const handleClearAll = async () => {
-    if (
-      window.confirm(
-        "Are you sure you want to clear all local database cache?",
-      )
-    ) {
-      await clearAllCache();
+    if (window.confirm('Are you sure you want to clear all local database cache?')) {
+      await clearAllCache()
       showToast({
-        title: "Database Cache Cleared",
-        message: "All cached items deleted.",
-        tone: "error",
-      });
+        title: 'Database Cache Cleared',
+        message: 'All cached items deleted.',
+        tone: 'error'
+      })
     }
-  };
+  }
 
   const handleDeleteRecord = async (eNo: string) => {
-    await removeCachedItem(eNo);
+    await removeCachedItem(eNo)
     showToast({
-      title: "Cached Item Removed",
+      title: 'Cached Item Removed',
       message: `${eNo} deleted.`,
-      tone: "info",
-    });
-  };
+      tone: 'info'
+    })
+  }
 
   return (
     <Modal
@@ -85,48 +125,55 @@ export function SettingsModal() {
       title={
         <Group gap="xs">
           <Settings size={15} color={`var(--mantine-color-${primaryColor}-filled)`} />
-          <Text fw={800} fz="xs">
+          <Text fw={800} fz="xs" style={{ letterSpacing: '0.04em' }}>
             PORTAL SETTINGS
           </Text>
         </Group>
       }
       size="md"
-      radius="md"
+      radius={radius}
       centered
       zIndex={2000}
       withinPortal
       styles={{
         header: {
-          padding: "10px 16px",
-          borderBottom: "1px solid var(--mantine-color-border)",
+          padding: '10px 16px',
+          borderBottom: '1px solid var(--mantine-color-border)'
         },
         body: {
-          padding: "12px 16px",
-        },
+          padding: '12px 16px'
+        }
       }}
     >
-      <Tabs defaultValue="storage" color={primaryColor} variant="outline" keepMounted={true}>
-        <Tabs.List mb="xs">
-          <Tabs.Tab
-            value="storage"
-            leftSection={<Database size={13} />}
-            style={{ fontSize: "11px", fontWeight: 700 }}
-          >
+      <Tabs
+        defaultValue="storage"
+        color={primaryColor}
+        variant="outline"
+        keepMounted={true}
+        styles={{
+          tab: {
+            padding: '5px 14px',
+            fontSize: '11.5px',
+            fontWeight: 800,
+            letterSpacing: '0.04em',
+            height: '32px'
+          },
+          list: { borderBottom: 'none' }
+        }}
+      >
+        <Tabs.List mb="sm">
+          <Tabs.Tab value="storage" leftSection={<Database size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}>
             STORAGE
           </Tabs.Tab>
-          <Tabs.Tab
-            value="appearance"
-            leftSection={<Palette size={13} />}
-            style={{ fontSize: "11px", fontWeight: 700 }}
-          >
+          <Tabs.Tab value="appearance" leftSection={<Palette size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}>
             APPEARANCE
           </Tabs.Tab>
         </Tabs.List>
 
         {/* Tab 1: Storage */}
         <Tabs.Panel value="storage">
-          <Box h={250}>
-            <Stack gap="xs" pt="4px" h="100%">
+          <Box mih={280}>
+            <Stack gap="xs" pt="4px">
               <Group justify="space-between" align="center">
                 <Group gap="xs">
                   <Text size="xs" fw={700} c="dimmed">
@@ -155,42 +202,42 @@ export function SettingsModal() {
                 </Button>
               </Group>
 
-              <ScrollArea h={200} offsetScrollbars={false}>
+              <ScrollArea h={220} offsetScrollbars={false}>
                 {cachedList.length === 0 ? (
-                  <Center h={170}>
+                  <Center h={190}>
                     <Text size="xs" c="dimmed">
                       No cached encounters.
                     </Text>
                   </Center>
                 ) : (
-                  <Table horizontalSpacing="xs" verticalSpacing={4}>
+                  <Table verticalSpacing="xs" horizontalSpacing="xs" withColumnBorders highlightOnHover>
                     <Table.Thead>
                       <Table.Tr>
-                        <Table.Th style={{ fontSize: "10.5px", paddingBottom: 4 }}>ENCOUNTER</Table.Th>
-                        <Table.Th style={{ fontSize: "10.5px", paddingBottom: 4 }}>PATIENT</Table.Th>
-                        <Table.Th style={{ fontSize: "10.5px", paddingBottom: 4 }}>SIZE</Table.Th>
-                        <Table.Th style={{ fontSize: "10.5px", paddingBottom: 4 }}></Table.Th>
+                        <Table.Th style={{ fontSize: '10.5px', paddingBottom: 4 }}>ENCOUNTER</Table.Th>
+                        <Table.Th style={{ fontSize: '10.5px', paddingBottom: 4 }}>PATIENT</Table.Th>
+                        <Table.Th style={{ fontSize: '10.5px', paddingBottom: 4 }}>SIZE</Table.Th>
+                        <Table.Th style={{ fontSize: '10.5px', paddingBottom: 4 }}></Table.Th>
                       </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
                       {cachedList.map((row: any) => (
                         <Table.Tr key={row.encounterNo}>
-                          <Table.Td style={{ padding: "4px 8px" }}>
+                          <Table.Td style={{ padding: '4px 8px' }}>
                             <Text fz="xs" fw={700} c={primaryColor}>
                               {row.encounterNo}
                             </Text>
                           </Table.Td>
-                          <Table.Td style={{ padding: "4px 8px" }}>
+                          <Table.Td style={{ padding: '4px 8px' }}>
                             <Text fz="xs" fw={600} truncate style={{ maxWidth: 160 }}>
-                              {row.patientName || "-"}
+                              {row.patientName || '-'}
                             </Text>
                           </Table.Td>
-                          <Table.Td style={{ padding: "4px 8px" }}>
+                          <Table.Td style={{ padding: '4px 8px' }}>
                             <Text fz="10.5px" c="dimmed">
                               {formatSize(row.sizeBytes)}
                             </Text>
                           </Table.Td>
-                          <Table.Td style={{ padding: "4px 8px", textAlign: "right" }}>
+                          <Table.Td style={{ padding: '4px 8px', textAlign: 'right' }}>
                             <Tooltip label="Delete item" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
                               <ActionIcon
                                 size="xs"
@@ -214,67 +261,64 @@ export function SettingsModal() {
 
         {/* Tab 2: Appearance */}
         <Tabs.Panel value="appearance">
-          <Box h={250} pt="4px">
+          <Box pt="4px" pb="xs">
             <Stack gap="md">
               <Stack gap="xs">
-                <Text size="xs" fw={800} c="dimmed">
+                <Text size="xs" fw={800} c="dimmed" style={{ letterSpacing: '0.04em' }}>
                   ACCENT COLOR PALETTE
                 </Text>
                 <Group gap="xs">
                   {ACCENT_COLORS.map((c) => {
-                    const isSelected = primaryColor === c.value;
+                    const isSelected = primaryColor === c.value
                     return (
                       <Tooltip key={c.value} label={c.name} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
                         <UnstyledButton
                           onClick={() => setPrimaryColor(c.value)}
                           style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: "50%",
+                            width: 26,
+                            height: 26,
+                            borderRadius: '50%',
                             backgroundColor: `var(--mantine-color-${c.value}-filled)`,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            border: isSelected
-                              ? "2px solid var(--mantine-color-text)"
-                              : "2px solid transparent",
-                            cursor: "pointer",
-                            transition: "all 0.15s ease",
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: isSelected ? '2px solid var(--mantine-color-text)' : '2px solid transparent',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
                           }}
                         >
-                          {isSelected && <Check size={14} color="var(--mantine-color-white)" strokeWidth={3} />}
+                          {isSelected && <Check size={13} color="var(--mantine-color-white)" strokeWidth={3} />}
                         </UnstyledButton>
                       </Tooltip>
-                    );
+                    )
                   })}
                 </Group>
               </Stack>
 
-              <Stack gap="xs">
-                <Text size="xs" fw={800} c="dimmed">
-                  NAVIGATION FEATURES
-                </Text>
-                <Group justify="space-between" align="center">
-                  <Stack gap={1}>
-                    <Text size="xs" fw={700}>
-                      Enable Logs Tab
-                    </Text>
-                    <Text size="10.5px" c="dimmed">
-                      Show system log trace tab in main navigation bar
-                    </Text>
-                  </Stack>
-                  <Switch
-                    checked={showLogsTab}
-                    onChange={(e) => setShowLogsTab(e.currentTarget.checked)}
-                    color={primaryColor}
-                    size="xs"
-                  />
-                </Group>
-              </Stack>
+              <TokenSlider
+                label="BORDER RADIUS"
+                value={radius}
+                onChange={setRadius}
+                color={primaryColor}
+              />
+
+              <TokenSlider
+                label="FONT SIZE SCALE"
+                value={fontSize}
+                onChange={setFontSize}
+                color={primaryColor}
+              />
+
+              <TokenSlider
+                label="COMPONENT DENSITY"
+                value={density}
+                onChange={setDensity}
+                color={primaryColor}
+              />
             </Stack>
           </Box>
         </Tabs.Panel>
       </Tabs>
     </Modal>
-  );
+  )
 }

@@ -1,303 +1,385 @@
-import React, { useState } from "react";
-import {
-  Table,
-  Text,
-  Card,
-  Group,
-  Tooltip,
-  ActionIcon,
-} from "@mantine/core";
-import { History, ChevronRight, ChevronDown } from "lucide-react";
+import React, { useState, useEffect } from 'react'
+import { Table, Text, Group, ActionIcon, Badge, Box, Stack } from '@mantine/core'
+import { ChevronRight, ChevronDown } from 'lucide-react'
+import { AppCard } from './common/AppCard'
+import { fmtCurrency } from '../utils/formatters'
+import { useClaimHistory } from '../hooks/useClaimHistory'
+
+export interface ClaimHistoryChildItem {
+  codeTypeName?: string
+  code_type_name?: string
+  code?: string
+  itemName?: string
+  item_name?: string
+  denialCode?: string
+  claim_denial_desc?: string
+  refusal_for_auth_reason?: string
+  conf_payer_payable?: number | string
+  auth_payer_payable?: number | string
+  ra_payer_credit?: number | string
+  ra_claim_comment?: string
+  remarks?: string
+  comments?: string
+  [key: string]: any
+}
 
 export interface ClaimHistoryItem {
-  file_id?: string | number;
-  file_name?: string;
-  transact_date?: string;
-  ra_id_payer?: string;
-  idPayer?: string;
-  payment_ref?: string;
-  conf_payer_payable?: number | string;
-  auth_payer_payable?: number | string;
-  ra_claim_comment?: string;
-  remarks?: string;
-  children?: {
-    codeTypeName?: string;
-    code?: string;
-    itemName?: string;
-    item_name?: string;
-    denialCode?: string;
-    claim_denial_desc?: string;
-    refusal_for_auth_reason?: string;
-    conf_payer_payable?: number | string;
-    auth_payer_payable?: number | string;
-    ra_payer_credit?: number | string;
-    ra_claim_comment?: string;
-    comments?: string;
-  }[];
-  [key: string]: any;
+  file_id?: string | number
+  file_name?: string
+  ra_file_name?: string
+  transact_date?: string
+  ra_id_payer?: string
+  idPayer?: string
+  payment_ref?: string
+  conf_payer_payable?: number | string
+  auth_payer_payable?: number | string
+  ra_payer_credit?: number | string
+  ra_claim_comment?: string
+  remarks?: string
+  resubmission_type?: string
+  resubmission_reason?: string
+  resubmissionReason?: string
+  children?: ClaimHistoryChildItem[]
+  [key: string]: any
 }
 
 interface ClaimHistoryTableProps {
-  claimHistory?: ClaimHistoryItem[];
+  claimHistory?: ClaimHistoryItem[]
 }
 
-const formatAmount = (val: any): string => {
-  if (val === null || val === undefined || val === "") return "-";
-  const parsed = parseFloat(val);
-  return isNaN(parsed) ? String(val) : parsed.toFixed(2);
-};
+const SUBMISSION_COLUMNS = [
+  { label: 'Code', width: '18%' },
+  { label: 'Description', width: '64%' },
+  { label: 'Rate Card', align: 'right' as const, width: '9%' },
+  { label: 'Claimed', align: 'right' as const, width: '9%' }
+]
+
+const REMITTANCE_COLUMNS = [
+  { label: 'Code', width: '18%' },
+  { label: 'Description', width: '42%' },
+  { label: 'Denial Code', width: '12%' },
+  { label: 'Rate Card', align: 'right' as const, width: '9%' },
+  { label: 'Claimed', align: 'right' as const, width: '9%' },
+  { label: 'RA Amount', align: 'right' as const, width: '10%' }
+]
+
+const getOrdinalPrefix = (n: number): string => {
+  if (n <= 1) return ''
+  if (n === 2) return '2nd '
+  if (n === 3) return '3rd '
+  return `${n}th `
+}
 
 export function ClaimHistoryTable({ claimHistory = [] }: ClaimHistoryTableProps) {
-  const [expandedFiles, setExpandedFiles] = useState<Record<string, boolean>>({});
+  const [expandedFiles, setExpandedFiles] = useState<Record<string, boolean>>({})
+
+  // Initialize expanded state on claimHistory load, expanding the last file by default
+  useEffect(() => {
+    if (claimHistory && claimHistory.length > 0) {
+      const lastRow = claimHistory[claimHistory.length - 1]
+      const lastKey = lastRow.file_id ? String(lastRow.file_id) : `idx-${claimHistory.length - 1}`
+      setExpandedFiles({ [lastKey]: true })
+    } else {
+      setExpandedFiles({})
+    }
+  }, [claimHistory])
 
   const toggleFile = (fileKey: string) => {
-    setExpandedFiles((prev) => ({
-      ...prev,
-      [fileKey]: !prev[fileKey],
-    }));
-  };
-
-  if (!claimHistory || claimHistory.length === 0) {
-    return (
-      <Card withBorder radius="md" p="sm" mt="md">
-        <Group gap="xs" mb="xs" pb="xs" style={{ borderBottom: "1px solid var(--mantine-color-border)" }}>
-          <History size={14} color="gray" />
-          <Text size="xs" fw={800}>
-            CLAIM HISTORY DETAILS
-          </Text>
-        </Group>
-        <Text size="xs" c="dimmed">
-          No Claim History records found.
-        </Text>
-      </Card>
-    );
+    setExpandedFiles((prev) => {
+      const isCurrentlyExpanded = Boolean(prev[fileKey])
+      return {
+        ...prev,
+        [fileKey]: !isCurrentlyExpanded
+      }
+    })
   }
 
-  const headerBgStyle = { backgroundColor: "var(--mantine-color-orange-light)" };
+  const { processedHistory, isEmpty } = useClaimHistory(claimHistory)
 
   return (
-    <Card withBorder radius="md" p="sm" mt="md">
-      <Group gap="xs" mb="xs" pb="xs" style={{ borderBottom: "1px solid var(--mantine-color-border)" }}>
-        <History size={14} color="gray" />
-        <Text size="xs" fw={800}>
-          CLAIM HISTORY DETAILS ({claimHistory.length})
-        </Text>
+    <AppCard p="md">
+      <Group justify="space-between" mb="md">
+        <Group gap="xs">
+          <Text fw={700} fz="xs" style={{ letterSpacing: '0.5px' }}>
+            CLAIM HISTORY DETAILS
+          </Text>
+          {claimHistory?.length > 0 && (
+            <Badge size="xs" variant="light">
+              {claimHistory.length}
+            </Badge>
+          )}
+        </Group>
       </Group>
 
-      <Table.ScrollContainer minWidth={900}>
-        <Table verticalSpacing="xs" highlightOnHover fz="xs" withColumnBorders>
-          <Table.Thead
-            style={{
-              backgroundColor: "var(--mantine-color-default-hover)",
-              borderBottom: "1px solid var(--mantine-color-border)",
-            }}
-          >
-            <Table.Tr>
-              <Table.Th style={{ minWidth: 200, fontWeight: 800 }}>File Name</Table.Th>
-              <Table.Th style={{ width: 140, fontWeight: 800 }}>Code</Table.Th>
-              <Table.Th style={{ minWidth: 180, fontWeight: 800 }}>Description</Table.Th>
-              <Table.Th style={{ fontWeight: 800 }}>Payment Ref #</Table.Th>
-              <Table.Th style={{ fontWeight: 800 }}>Denial Code</Table.Th>
-              <Table.Th ta="right" style={{ fontWeight: 800 }}>Rate Card</Table.Th>
-              <Table.Th ta="right" style={{ fontWeight: 800 }}>Claimed</Table.Th>
-              <Table.Th ta="right" style={{ fontWeight: 800 }}>RA Amount</Table.Th>
-              <Table.Th style={{ minWidth: 220, fontWeight: 800 }}>RA Remarks</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-
-          <Table.Tbody>
-            {claimHistory.map((row, idx) => {
-              const fileKey = row.file_id ? String(row.file_id) : `idx-${idx}`;
-              // Only expand the very last row by default
-              const isLastFile = idx === claimHistory.length - 1;
-              const isExpanded = expandedFiles[fileKey] ?? isLastFile;
-              const children = row.children || [];
-
-              const fileRateCardTotal = children.reduce(
-                (sum, c) => sum + (parseFloat(String(c.conf_payer_payable)) || 0),
-                0
-              );
-              const fileClaimedTotal = children.reduce(
-                (sum, c) => sum + (parseFloat(String(c.auth_payer_payable || c.conf_payer_payable)) || 0),
-                0
-              );
-
-              const hasRaCredits = children.some(
-                (c) => c.ra_payer_credit !== null && c.ra_payer_credit !== undefined
-              );
-              const fileRaTotal = hasRaCredits
-                ? children.reduce((sum, c) => sum + (parseFloat(String(c.ra_payer_credit)) || 0), 0)
-                : null;
-
-              const fileName = row.file_name || "Manual";
-              const transactDate = row.transact_date || "-";
-              const payerId = row.ra_id_payer || row.idPayer || "-";
-              const payRef = row.payment_ref || "-";
-              const fileComment = row.ra_claim_comment || row.remarks || "-";
-
-              const remarksRowSpan = isExpanded
-                ? children.length > 0
-                  ? children.length + 1
-                  : 2
-                : 1;
+      {isEmpty ? (
+        <Box p="xl" style={{ textAlign: 'center' }}>
+          <Text c="dimmed" fz="xs">
+            No Claim History records found.
+          </Text>
+        </Box>
+      ) : (
+        <Stack gap="sm">
+          {processedHistory.map(
+            (
+              {
+                row,
+                fileName,
+                transactDate,
+                fileComment,
+                hasRaRemarks,
+                children,
+                isRemittance,
+                badgeLabel,
+                badgeColor,
+                fileRateCardTotal,
+                fileClaimedTotal,
+                fileRaTotal
+              },
+              idx
+            ) => {
+              const fileKey = row.file_id ? String(row.file_id) : `idx-${idx}`
+              const isExpanded = Boolean(expandedFiles[fileKey])
+              const activeColumns = isRemittance ? REMITTANCE_COLUMNS : SUBMISSION_COLUMNS
 
               return (
-                <React.Fragment key={fileKey}>
-                  {/* File Section Top Summary Row */}
-                  <Table.Tr
+                <AppCard key={fileKey} p={0} style={{ overflow: 'hidden' }}>
+                  {/* File Header Banner */}
+                  <Box
+                    p="xs"
                     onClick={() => toggleFile(fileKey)}
                     style={{
-                      cursor: "pointer",
-                      fontWeight: 700,
+                      cursor: 'pointer',
+                      backgroundColor: 'var(--mantine-color-default-hover)',
+                      userSelect: 'none'
                     }}
                   >
-                    <Table.Td style={{ minWidth: 200, ...headerBgStyle }}>
-                      <Group gap={4} wrap="nowrap" align="center">
-                        <ActionIcon size="xs" variant="subtle" color="orange">
-                          {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                    <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+                      {/* Left Header Info Grid with Uniform Fixed Column Widths */}
+                      <Group gap="xs" wrap="nowrap" align="center" style={{ flex: 1, minWidth: 0 }}>
+                        {/* 1. Accordion Chevron (Width: 24px) */}
+                        <ActionIcon size="xs" variant="subtle" color="orange" style={{ flexShrink: 0 }}>
+                          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </ActionIcon>
-                        <Text size="xs" fw={700} style={{ wordBreak: "break-word", whiteSpace: "normal" }}>
+
+                        {/* 2. Mode Badge Column (Fixed Width Slot: 165px, Left-Aligned Natural-Width Badge) */}
+                        <Box style={{ width: 165, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+                          <Badge size="xs" variant="light" color={badgeColor} style={{ flexShrink: 0 }}>
+                            {badgeLabel}
+                          </Badge>
+                        </Box>
+
+                        {/* 3. Transact Date Column (Fixed Width: 135px) */}
+                        <Box style={{ width: 135, flexShrink: 0 }}>
+                          <Text size="xs" fw={700}>
+                            {transactDate !== '-' ? transactDate : ''}
+                          </Text>
+                        </Box>
+
+                        {/* Separator Pipe */}
+                        <Text size="xs" fw={600} c="dimmed" style={{ flexShrink: 0 }}>
+                          |
+                        </Text>
+
+                        {/* 4. File Name Column (Flexible width) */}
+                        <Text size="xs" fw={700} truncate style={{ flex: 1, minWidth: 0 }}>
                           {fileName}
                         </Text>
+
+                        {/* 5. Items Count Badge Column */}
+                        {children.length > 0 && (
+                          <Badge size="xs" variant="outline" color="orange" style={{ flexShrink: 0 }}>
+                            {children.length} {children.length === 1 ? 'item' : 'items'}
+                          </Badge>
+                        )}
                       </Group>
-                    </Table.Td>
 
-                    <Table.Td style={headerBgStyle}>
-                      <Text size="xs" fw={600}>
-                        {transactDate}
-                      </Text>
-                    </Table.Td>
+                      {/* Right Financial Totals Grid with Uniform Fixed Column Widths */}
+                      <Group gap={0} wrap="nowrap" style={{ flexShrink: 0 }}>
+                        {/* Rate Card Column (Width: 140px) */}
+                        <Box style={{ width: 140, textAlign: 'right' }}>
+                          <Group gap={4} justify="flex-end" wrap="nowrap">
+                            <Text size="xs" c="dimmed" fw={600}>
+                              Rate Card:
+                            </Text>
+                            <Text size="xs" fw={700}>
+                              {fmtCurrency(fileRateCardTotal)}
+                            </Text>
+                          </Group>
+                        </Box>
 
-                    {/* Description column in summary row displays ID Payer value */}
-                    <Table.Td style={headerBgStyle}>
-                      <Text size="xs" fw={600}>
-                        {payerId}
-                      </Text>
-                    </Table.Td>
+                        {/* Claimed Column (Width: 140px) */}
+                        <Box style={{ width: 140, textAlign: 'right' }}>
+                          <Group gap={4} justify="flex-end" wrap="nowrap">
+                            <Text size="xs" c="dimmed" fw={600}>
+                              Claimed:
+                            </Text>
+                            <Text size="xs" fw={700}>
+                              {fmtCurrency(fileClaimedTotal)}
+                            </Text>
+                          </Group>
+                        </Box>
 
-                    <Table.Td style={headerBgStyle}>{payRef}</Table.Td>
-                    <Table.Td style={headerBgStyle}>-</Table.Td>
-
-                    <Table.Td ta="right" style={headerBgStyle}>
-                      {formatAmount(row.conf_payer_payable || fileRateCardTotal)}
-                    </Table.Td>
-
-                    <Table.Td ta="right" style={headerBgStyle}>
-                      {formatAmount(row.auth_payer_payable || fileClaimedTotal)}
-                    </Table.Td>
-
-                    <Table.Td ta="right" style={headerBgStyle}>
-                      <Text size="xs" fw={700} c={fileRaTotal !== null && fileRaTotal > 0 ? "green" : undefined}>
-                        {fileRaTotal !== null ? formatAmount(fileRaTotal) : "-"}
-                      </Text>
-                    </Table.Td>
-
-                    {/* RA Remarks column */}
-                    <Table.Td
-                      rowSpan={remarksRowSpan}
-                      style={{ minWidth: 220, verticalAlign: "middle" }}
-                    >
-                      <Text size="xs" style={{ wordBreak: "break-word", whiteSpace: "normal" }}>
-                        {fileComment}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-
-                  {/* Child Activity Rows */}
-                  {isExpanded &&
-                    (children.length === 0 ? (
-                      <Table.Tr>
-                        <Table.Td colSpan={8}>
-                          <Text size="xs" c="dimmed" fs="italic">
-                            No activity line items in this file entry.
-                          </Text>
-                        </Table.Td>
-                      </Table.Tr>
-                    ) : (
-                      children.map((child, cIdx) => {
-                        const codeType = child.codeTypeName || "CPT";
-                        const cptCode = child.code || "-";
-                        const itemDesc = child.itemName || child.item_name || "-";
-                        const denial = (child.denialCode || "").trim();
-                        const denialDesc = child.claim_denial_desc || child.refusal_for_auth_reason || "";
-
-                        const rateCard = child.conf_payer_payable;
-                        const claimed = child.auth_payer_payable || child.conf_payer_payable;
-                        const raCredit = child.ra_payer_credit;
-
-                        return (
-                          <Table.Tr key={`${fileKey}-child-${cIdx}`}>
-                            {/* Render merged Indentation column (Col 1) for child activity rows */}
-                            {cIdx === 0 && (
-                              <Table.Td
-                                rowSpan={children.length}
-                                style={{ paddingLeft: 12, verticalAlign: "middle" }}
-                              >
-                                <Text size="xs" c="dimmed">
-                                  ↳
-                                </Text>
-                              </Table.Td>
-                            )}
-
-                            <Table.Td>
-                              <Tooltip label={codeType} position="top" withArrow openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-                                <Text size="xs" fw={600} style={{ cursor: "default" }}>
-                                  {cptCode}
-                                </Text>
-                              </Tooltip>
-                            </Table.Td>
-
-                            <Table.Td style={{ minWidth: 180 }}>
-                              <Text size="xs" style={{ wordBreak: "break-word", whiteSpace: "normal" }}>
-                                {itemDesc}
+                        {/* RA Amount Column (Width: 150px) */}
+                        <Box style={{ width: 150, textAlign: 'right' }}>
+                          {isRemittance ? (
+                            <Group gap={4} justify="flex-end" wrap="nowrap">
+                              <Text size="xs" c="dimmed" fw={600}>
+                                RA Amount:
                               </Text>
-                            </Table.Td>
-
-                            <Table.Td>-</Table.Td>
-
-                            {/* Denial Code column */}
-                            <Table.Td>
-                              {denial ? (
-                                <Tooltip
-                                  label={denialDesc ? `[${denial}] ${denialDesc}` : denial}
-                                  position="top"
-                                  withArrow
-                                  openDelay={0}
-                                  closeDelay={0}
-                                  withinPortal
-                                  zIndex={3000}
-                                >
-                                  <Text size="xs" style={{ cursor: "default" }}>
-                                    {denial}
-                                  </Text>
-                                </Tooltip>
-                              ) : (
-                                <Text size="xs">-</Text>
-                              )}
-                            </Table.Td>
-
-                            <Table.Td ta="right">{formatAmount(rateCard)}</Table.Td>
-                            <Table.Td ta="right">{formatAmount(claimed)}</Table.Td>
-
-                            <Table.Td ta="right">
                               <Text
                                 size="xs"
-                                fw={600}
-                                c={raCredit !== null && raCredit !== undefined && parseFloat(String(raCredit)) > 0 ? "green" : undefined}
+                                fw={700}
+                                c={
+                                  fileRaTotal !== null && fileRaTotal > 0
+                                    ? fileRaTotal >= fileClaimedTotal
+                                      ? 'green'
+                                      : 'orange'
+                                    : 'red'
+                                }
                               >
-                                {formatAmount(raCredit)}
+                                {fileRaTotal !== null ? fmtCurrency(fileRaTotal) : fmtCurrency(0)}
                               </Text>
-                            </Table.Td>
+                            </Group>
+                          ) : (
+                            /* Fixed-width placeholder locks Rate Card and Claimed in exact alignment across all cards */
+                            <Box style={{ width: 150 }} />
+                          )}
+                        </Box>
+                      </Group>
+                    </Group>
+                  </Box>
+
+                  {/* Expanded File Section - Dedicated Contextual Table */}
+                  {isExpanded && (
+                    <Box style={{ borderTop: '1px solid var(--mantine-color-border)' }}>
+                      <Table highlightOnHover withColumnBorders fz="xs" style={{ width: '100%' }}>
+                        <Table.Thead>
+                          <Table.Tr style={{ backgroundColor: 'var(--mantine-color-body)' }}>
+                            {activeColumns.map((col, cIdx) => (
+                              <Table.Th
+                                key={cIdx}
+                                style={{
+                                  fontSize: 'var(--mantine-font-size-xs)',
+                                  fontWeight: 700,
+                                  width: col.width,
+                                  textAlign: col.align || 'left'
+                                }}
+                              >
+                                {col.label}
+                              </Table.Th>
+                            ))}
                           </Table.Tr>
-                        );
-                      })
-                    ))}
-                </React.Fragment>
-              );
-            })}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-    </Card>
-  );
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {children.length === 0 ? (
+                            <Table.Tr>
+                              <Table.Td colSpan={activeColumns.length}>
+                                <Text size="xs" c="dimmed" ta="center" py="xs">
+                                  No activity items recorded under this file.
+                                </Text>
+                              </Table.Td>
+                            </Table.Tr>
+                          ) : (
+                            children.map((child, cIdx) => {
+                              const code = child.code || '-'
+                              const desc = child.itemName || child.item_name || '-'
+                              const denialCode = child.denialCode || '-'
+
+                              return (
+                                <Table.Tr key={`child-${cIdx}`} style={{ backgroundColor: 'var(--mantine-color-body)' }}>
+                                  <Table.Td style={{ paddingLeft: 12 }}>
+                                    <Text size="xs" fw={400} style={{ fontFamily: 'var(--mantine-font-family-monospace)' }}>
+                                      {code}
+                                    </Text>
+                                  </Table.Td>
+
+                                  <Table.Td style={{ wordBreak: 'break-word', whiteSpace: 'normal' }}>
+                                    <Text size="xs" fw={400} style={{ wordBreak: 'break-word', whiteSpace: 'normal' }}>
+                                      {desc}
+                                    </Text>
+                                  </Table.Td>
+
+                                  {/* Denial Code Column - Only rendered for Remittance files */}
+                                  {isRemittance && (
+                                    <Table.Td>
+                                      {denialCode !== '-' ? (
+                                        <Badge size="xs" variant="light" color="red">
+                                          {denialCode}
+                                        </Badge>
+                                      ) : (
+                                        <Text size="xs" c="dimmed">
+                                          -
+                                        </Text>
+                                      )}
+                                    </Table.Td>
+                                  )}
+
+                                  <Table.Td ta="right">
+                                    <Text size="xs" fw={400}>
+                                      {fmtCurrency(child.conf_payer_payable)}
+                                    </Text>
+                                  </Table.Td>
+
+                                  <Table.Td ta="right">
+                                    <Text size="xs" fw={400}>
+                                      {fmtCurrency(child.auth_payer_payable || child.conf_payer_payable)}
+                                    </Text>
+                                  </Table.Td>
+
+                                  {/* RA Amount Column - Only rendered for Remittance files */}
+                                  {isRemittance && (
+                                    <Table.Td ta="right">
+                                      <Text
+                                        size="xs"
+                                        fw={400}
+                                        c={
+                                          child.ra_payer_credit && parseFloat(String(child.ra_payer_credit)) > 0
+                                            ? parseFloat(String(child.ra_payer_credit)) >= parseFloat(String(child.auth_payer_payable || child.conf_payer_payable || 0))
+                                              ? 'green'
+                                              : 'orange'
+                                            : 'dimmed'
+                                        }
+                                      >
+                                        {child.ra_payer_credit !== null && child.ra_payer_credit !== undefined
+                                          ? fmtCurrency(child.ra_payer_credit)
+                                          : fmtCurrency(0)}
+                                      </Text>
+                                    </Table.Td>
+                                  )}
+                                </Table.Tr>
+                              )
+                            })
+                          )}
+                        </Table.Tbody>
+                      </Table>
+
+                      {/* Seamless Full-Width RA Remarks Footer - Only for Remittance files */}
+                      {isRemittance && hasRaRemarks && (
+                        <Box
+                          p="xs"
+                          style={{
+                            borderTop: '1px solid var(--mantine-color-border)',
+                            backgroundColor: 'var(--mantine-color-body)'
+                          }}
+                        >
+                          <Group gap="xs" align="flex-start" wrap="nowrap" px="xs">
+                            <Text size="xs" fw={700} c="dimmed" style={{ flexShrink: 0 }}>
+                              RA Remarks:
+                            </Text>
+                            <Text size="xs" style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap', flex: 1, lineHeight: 1.45 }}>
+                              {fileComment}
+                            </Text>
+                          </Group>
+                        </Box>
+                      )}
+                    </Box>
+                  )}
+                </AppCard>
+              )
+            }
+          )}
+        </Stack>
+      )}
+    </AppCard>
+  )
 }

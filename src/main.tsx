@@ -1,18 +1,18 @@
-import React, { useMemo } from "react";
-import ReactDOM from "react-dom/client";
-import { MantineProvider, createTheme } from "@mantine/core";
-import { Notifications } from "@mantine/notifications";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import App from "./App.tsx";
-import { ErrorBoundary } from "./components/ErrorBoundary";
-import { useAppStore } from "./store/useAppStore";
+import React, { useMemo } from 'react'
+import ReactDOM from 'react-dom/client'
+import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import App from './App.tsx'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { useThemeStore, getMantineTheme } from './theme'
 
-import "@mantine/core/styles.css";
-import "@mantine/dates/styles.css";
-import "@mantine/notifications/styles.css";
+import '@mantine/core/styles.css'
+import '@mantine/dates/styles.css'
+import '@mantine/notifications/styles.css'
 
 // High-density uniform width & smooth right-aligned new UI toast notification overrides
-const styleEl = document.createElement("style");
+const styleEl = document.createElement('style')
 styleEl.innerHTML = `
   .mantine-Notifications-root,
   .mantine-Notifications-container,
@@ -49,31 +49,28 @@ styleEl.innerHTML = `
   .mantine-Notification-icon {
     display: none !important;
   }
-`;
-document.head.appendChild(styleEl);
+`
+document.head.appendChild(styleEl)
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      retry: false,
-    },
-  },
-});
+      retry: false
+    }
+  }
+})
 
 function AppProvider() {
-  const primaryColor = useAppStore((state) => state.primaryColor);
+  const primaryColor = useThemeStore((state) => state.primaryColor)
+  const radius = useThemeStore((state) => state.radius)
+  const fontSize = useThemeStore((state) => state.fontSize)
+  const density = useThemeStore((state) => state.density)
 
   const dynamicTheme = useMemo(
-    () =>
-      createTheme({
-        primaryColor: primaryColor || "orange",
-        defaultRadius: "md",
-        fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        fontFamilyMonospace: "JetBrains Mono, monospace",
-      }),
-    [primaryColor]
-  );
+    () => getMantineTheme({ primaryColor, radius, fontSize, density }),
+    [primaryColor, radius, fontSize, density]
+  )
 
   return (
     <MantineProvider theme={dynamicTheme} defaultColorScheme="auto">
@@ -82,13 +79,13 @@ function AppProvider() {
         <App />
       </ErrorBoundary>
     </MantineProvider>
-  );
+  )
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <AppProvider />
     </QueryClientProvider>
-  </React.StrictMode>,
-);
+  </React.StrictMode>
+)

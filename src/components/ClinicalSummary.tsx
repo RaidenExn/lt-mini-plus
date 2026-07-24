@@ -1,87 +1,68 @@
-import {
-  Group,
-  Text,
-  Tooltip,
-  Button,
-  Box,
-  ScrollArea,
-  Card,
-} from "@mantine/core";
-import { ExternalLink, FileText } from "lucide-react";
+import { Box, Group, Text, Tooltip, Button, ScrollArea } from '@mantine/core'
+import { AppCard } from './common/AppCard'
+import { ExternalLink, FileText } from 'lucide-react'
 
 interface ClinicalSummaryProps {
   encounterData: {
-    summaryHtml: string;
-    selected: any;
-  } | null;
-  getSummaryPdfUrl: (selected: any) => string;
-  openPdfInNewTab: (url: string) => void;
+    summaryHtml: string
+    selected: any
+  } | null
+  getSummaryPdfUrl: (selected: any) => string
+  openPdfInNewTab: (url: string) => void
 }
 
-export function ClinicalSummary({
-  encounterData,
-  getSummaryPdfUrl,
-  openPdfInNewTab,
-}: ClinicalSummaryProps) {
-  if (!encounterData) return null;
+export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
+  if (!encounterData) return null
 
   function processSummaryHtml(html: string): string {
-    if (!html) return "";
+    if (!html) return ''
 
     // Remove duplicate nested page tags
     let clean = html
-      .replace(/<!DOCTYPE html>/gi, "")
-      .replace(/<body[^>]*>/gi, "")
-      .replace(/<\/body>/gi, "")
-      .replace(/<\/html>/gi, "");
+      .replace(/<!DOCTYPE html>/gi, '')
+      .replace(/<body[^>]*>/gi, '')
+      .replace(/<\/body>/gi, '')
+      .replace(/<\/html>/gi, '')
 
     // Trim leading breaks, empty paragraphs, and whitespace from EMR html
-    clean = clean.replace(
-      /^(?:\s*<br\s*\/?>|\s*<p>&nbsp;<\/p>|\s*<p>\s*<\/p>|\s*<div>\s*<br\s*\/?>\s*<\/div>)+/gi,
-      "",
-    );
+    clean = clean.replace(/^(?:\s*<br\s*\/?>|\s*<p>&nbsp;<\/p>|\s*<p>\s*<\/p>|\s*<div>\s*<br\s*\/?>\s*<\/div>)+/gi, '')
 
     // Convert spacing divs into standard unified block spacers
     clean = clean.replace(
       /<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br><\/div>/gi,
-      '<div class="clinical-line-break"></div>',
-    );
+      '<div class="clinical-line-break"></div>'
+    )
     clean = clean.replace(
       /<div style=["']?line-height:\s*(200%|70%)["']?[^>]*><br\s*\/><\/div>/gi,
-      '<div class="clinical-line-break"></div>',
-    );
+      '<div class="clinical-line-break"></div>'
+    )
 
     // Standard clinical titles to isolate and wrap in block headings
     const sections = [
-      "Known Allergy\\s*:",
-      "Patient\\s+Complaints\\s*:",
-      "History\\s+of\\s+Present\\s+illness\\s*\\(HPI\\)\\s*:",
-      "Family\\s+History\\s*:",
-      "Vitals\\s*:",
-      "Diagnosed\\s+Problems\\s*:",
-      "Plan\\s+Notes\\s*:",
-      "Procedure\\s+Orders\\s*:",
-      "Procedure\\s+Notes\\s*:",
-    ];
+      'Known Allergy\\s*:',
+      'Patient\\s+Complaints\\s*:',
+      'History\\s+of\\s+Present\\s+illness\\s*\\(HPI\\)\\s*:',
+      'Family\\s+History\\s*:',
+      'Vitals\\s*:',
+      'Diagnosed\\s+Problems\\s*:',
+      'Plan\\s+Notes\\s*:',
+      'Procedure\\s+Orders\\s*:',
+      'Procedure\\s+Notes\\s*:'
+    ]
 
     for (const section of sections) {
-      const regex = new RegExp(`<b>(${section})\\s*<\\/b>`, "gi");
-      clean = clean.replace(
-        regex,
-        '<div class="clinical-section-title"><b>$1</b></div>',
-      );
+      const regex = new RegExp(`<b>(${section})\\s*<\\/b>`, 'gi')
+      clean = clean.replace(regex, '<div class="clinical-section-title"><b>$1</b></div>')
     }
 
-    return clean;
+    return clean
   }
 
   return (
-    <Card
-      withBorder
-      radius="md"
+    <AppCard
       p={0}
       h="100%"
-      style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+      style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
     >
       {/* Dynamic inline styles mapped completely through native Mantine CSS tokens */}
       <style
@@ -177,7 +158,7 @@ export function ClinicalSummary({
         [data-mantine-color-scheme="dark"] .clinical-summary-html strong {
           color: var(--mantine-color-dark-0) !important;
         }
-      `,
+      `
         }}
       />
 
@@ -189,7 +170,7 @@ export function ClinicalSummary({
         px="md"
         pt="md"
         pb="xs"
-        style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
+        style={{ borderBottom: '1px solid var(--mantine-color-border)' }}
       >
         <Group gap="xs">
           <FileText size={14} color="orange" />
@@ -198,21 +179,15 @@ export function ClinicalSummary({
           </Text>
         </Group>
 
-        <Tooltip
-          label="Open direct printable PDF summary"
-          openDelay={0}
-          closeDelay={0}
-          withinPortal
-          zIndex={3000}
-        >
+        <Tooltip label="Open direct printable PDF summary" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
           <Button
             size="xxs"
             variant="outline"
             color="orange"
             leftSection={<ExternalLink size={11} />}
             onClick={() => {
-              const url = getSummaryPdfUrl(encounterData.selected);
-              openPdfInNewTab(url);
+              const url = getSummaryPdfUrl(encounterData.selected)
+              openPdfInNewTab(url)
             }}
             fz={10}
             h={22}
@@ -224,22 +199,22 @@ export function ClinicalSummary({
       </Group>
 
       {/* Main Scrollable Content Area flush to the card's right border */}
-      <Box flex={1} style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
           <Box p="md" pt="xs">
             <div
               className="clinical-summary-html"
               style={{
-                color: "var(--mantine-color-text)",
-                lineHeight: 1.4,
+                color: 'var(--mantine-color-text)',
+                lineHeight: 1.4
               }}
               dangerouslySetInnerHTML={{
-                __html: processSummaryHtml(encounterData.summaryHtml),
+                __html: processSummaryHtml(encounterData.summaryHtml)
               }}
             />
           </Box>
         </ScrollArea>
       </Box>
-    </Card>
-  );
+    </AppCard>
+  )
 }
