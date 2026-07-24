@@ -316,15 +316,27 @@ class LoggerService {
     return `${(num / (1024 * 1024)).toFixed(2)} MB`
   }
 
-  private summarizeBody(body: any): string {
+  private formatPayloadData(body: any): string {
     if (!body) return ''
     try {
+      let parsed: any = null
       if (typeof body === 'string') {
-        const parsed = JSON.parse(body)
-        const keys = Object.keys(parsed)
-        if (keys.length > 0) return `[payload: ${keys.slice(0, 5).join(', ')}]`
+        parsed = JSON.parse(body)
+      } else if (typeof body === 'object') {
+        parsed = body
       }
-    } catch {}
+
+      if (parsed) {
+        // Extract inner payload body if wrapped in EHR envelope { body: {...}, head: {...} }
+        const innerPayload = parsed.body !== undefined ? parsed.body : parsed
+        const str = typeof innerPayload === 'object' ? JSON.stringify(innerPayload) : String(innerPayload)
+        return str.length > 800 ? str.substring(0, 800) + '...' : str
+      }
+    } catch {
+      if (typeof body === 'string') {
+        return body.length > 400 ? body.substring(0, 400) + '...' : body
+      }
+    }
     return ''
   }
 
@@ -337,7 +349,7 @@ class LoggerService {
       const startTime = performance.now()
       let url = ''
       let method = 'GET'
-      let bodySummary = ''
+      let requestBody: any = null
 
       try {
         if (typeof args[0] === 'string') url = args[0]
@@ -345,7 +357,7 @@ class LoggerService {
         else if (args[0] && typeof args[0] === 'object' && 'url' in args[0]) url = (args[0] as Request).url
 
         if (args[1]?.method) method = args[1].method.toUpperCase()
-        if (args[1]?.body) bodySummary = self.summarizeBody(args[1].body)
+        if (args[1]?.body) requestBody = args[1].body
       } catch {
         url = 'unknown'
       }
@@ -361,9 +373,17 @@ class LoggerService {
       // Log outgoing request dispatch
       self.log(
         'HTTP',
-        `REQ → ${method} ${displayUrl}`,
-        bodySummary || undefined
+        `REQ → ${method} ${displayUrl}`
       )
+
+      // Log payload data sent to EHR servers right below the request
+      const payloadStr = self.formatPayloadData(requestBody)
+      if (payloadStr) {
+        self.log(
+          'HTTP',
+          ` └ DATA: ${payloadStr}`
+        )
+      }
 
       try {
         const response = await originalFetch.apply(this, args)
