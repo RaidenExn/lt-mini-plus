@@ -141,13 +141,14 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
       let y = 14
 
-      // Header
+      // Header Title
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(13)
       doc.setTextColor(217, 72, 15)
       doc.text('CLINICAL SUMMARY', 14, y)
       y += 3
 
+      // Accent Line
       doc.setDrawColor(245, 159, 0)
       doc.setLineWidth(0.6)
       doc.line(14, y, 196, y)
@@ -240,7 +241,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         y += 4
       }
 
-      // Signature Block positioned at bottom-right
+      // Bottom Right Signature Block
       if (y > 255) {
         doc.addPage()
         y = 250
@@ -273,6 +274,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
   return (
     <AppCard p={0} h="100%" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      {/* Top Action Bar */}
       <Group justify="space-between" align="center" gap="xs" px="md" pt="md" pb="xs" style={{ borderBottom: '1px solid var(--mantine-color-border)' }}>
         <Group gap="xs">
           <FileText size={14} color="orange" />
@@ -294,57 +296,76 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         </Group>
       </Group>
 
+      {/* Document Page Canvas */}
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
-          <Stack gap="sm" p="md">
-            {/* Header Metadata Telemetry Banner */}
-            {parsed.metadata.length > 0 && (
-              <Paper p="xs" px="sm" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
-                <Group gap="md" align="flex-start" wrap="wrap">
-                  {parsed.metadata.map((item, idx) => {
-                    const isLongField = item.label.toUpperCase().includes('NAME') || item.label.toUpperCase().includes('DOCTOR')
-                    return (
-                      <Box key={idx} style={{ flex: isLongField ? '1 1 200px' : '0 1 auto', minWidth: isLongField ? '180px' : '110px' }}>
-                        <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>{item.label}</Text>
-                        <Text size="xs" fw={700} style={{ lineHeight: 1.3, wordBreak: 'break-word', whiteSpace: 'normal' }}>{item.value || '-'}</Text>
-                      </Box>
-                    )
-                  })}
-                </Group>
-              </Paper>
-            )}
+          <Box p="md">
+            <Paper p="md" radius="xs" withBorder style={{ backgroundColor: 'var(--mantine-color-body)', boxShadow: 'var(--mantine-shadow-xs)' }}>
+              <Stack gap="md">
+                {/* Header Title & Accent Line */}
+                <Box>
+                  <Text size="xs" fw={800} c="orange" style={{ letterSpacing: '0.05em' }}>
+                    CLINICAL SUMMARY
+                  </Text>
+                  <Box style={{ height: '2px', backgroundColor: '#f59f00', marginTop: '4px', borderRadius: '1px' }} />
+                </Box>
 
-            {/* Category Cards with Orange Left Border Accent */}
-            {parsed.categories.length > 0 ? (
-              parsed.categories.map((cat, catIdx) => (
-                <Paper key={catIdx} p="xs" px="sm" radius="sm" withBorder style={{ borderLeft: '3px solid var(--mantine-color-orange-filled)', backgroundColor: 'var(--mantine-color-body)' }}>
-                  <Text size="xs" fw={800} tt="uppercase" c="orange" mb={6} style={{ letterSpacing: '0.03em' }}>{cat.title}</Text>
-                  <Stack gap="xs">
-                    {cat.fields.map((field, fieldIdx) => (
-                      <Box key={fieldIdx}>
-                        {field.label && <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={1}>{field.label}</Text>}
-                        <Text size="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45, wordBreak: 'break-word' }}>{field.content}</Text>
-                      </Box>
-                    ))}
-                  </Stack>
-                </Paper>
-              ))
-            ) : parsed.rawFallbackHtml ? (
-              <Box style={{ lineHeight: 1.45, fontSize: '12px' }} dangerouslySetInnerHTML={{ __html: parsed.rawFallbackHtml }} />
-            ) : (
-              <Text size="xs" c="dimmed" ta="center" py="md">No clinical summary recorded.</Text>
-            )}
+                {/* Metadata Banner */}
+                {parsed.metadata.length > 0 && (
+                  <Paper p="xs" px="sm" radius="xs" withBorder style={{ backgroundColor: 'var(--mantine-color-gray-0, var(--mantine-color-dark-6))', borderColor: 'var(--mantine-color-gray-2, var(--mantine-color-dark-4))' }}>
+                    <Group gap="md" align="flex-start" wrap="wrap">
+                      {parsed.metadata.map((item, idx) => {
+                        const isLongField = item.label.toUpperCase().includes('NAME') || item.label.toUpperCase().includes('DOCTOR')
+                        return (
+                          <Box key={idx} style={{ flex: isLongField ? '1 1 200px' : '0 1 auto', minWidth: isLongField ? '180px' : '110px' }}>
+                            <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>{item.label}</Text>
+                            <Text size="xs" fw={700} style={{ lineHeight: 1.3, wordBreak: 'break-word', whiteSpace: 'normal' }}>{item.value || '-'}</Text>
+                          </Box>
+                        )
+                      })}
+                    </Group>
+                  </Paper>
+                )}
 
-            {/* Physician Signature Block at Bottom Right */}
-            {(parsed.categories.length > 0 || parsed.metadata.length > 0) && (
-              <Group justify="flex-end" mt="md" pb="xs">
-                <Stack gap={2} align="flex-end" style={{ width: '220px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
-                  <Text size="xs" fw={800} ta="right">{doctorName || parsed.doctorSignature || 'Authorized Physician'}</Text>
-                  <Text size="10px" c="dimmed" ta="right">Treating Physician / Authorized Signature</Text>
-                </Stack>
-              </Group>
-            )}
-          </Stack>
+                {/* Categories */}
+                {parsed.categories.length > 0 ? (
+                  parsed.categories.map((cat, catIdx) => (
+                    <Box key={catIdx}>
+                      <Group gap="xs" align="center" mb={6}>
+                        <Box style={{ width: '3px', height: '14px', backgroundColor: '#f59f00', borderRadius: '1px' }} />
+                        <Text size="xs" fw={800} tt="uppercase" c="orange" style={{ letterSpacing: '0.04em' }}>
+                          {cat.title}
+                        </Text>
+                      </Group>
+
+                      <Stack gap="xs" pl="sm">
+                        {cat.fields.map((field, fieldIdx) => (
+                          <Box key={fieldIdx}>
+                            {field.label && <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={1}>{field.label}</Text>}
+                            <Text size="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45, wordBreak: 'break-word' }}>{field.content}</Text>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  ))
+                ) : parsed.rawFallbackHtml ? (
+                  <Box style={{ lineHeight: 1.45, fontSize: '12px' }} dangerouslySetInnerHTML={{ __html: parsed.rawFallbackHtml }} />
+                ) : (
+                  <Text size="xs" c="dimmed" ta="center" py="md">No clinical summary recorded.</Text>
+                )}
+
+                {/* Bottom-Right Physician Signature Block */}
+                {(parsed.categories.length > 0 || parsed.metadata.length > 0) && (
+                  <Group justify="flex-end" mt="xl" pt="sm">
+                    <Stack gap={2} align="flex-end" style={{ width: '220px', borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px' }}>
+                      <Text size="xs" fw={800} ta="right">{doctorName || parsed.doctorSignature || 'Authorized Physician'}</Text>
+                      <Text size="10px" c="dimmed" ta="right">Treating Physician / Authorized Signature</Text>
+                    </Stack>
+                  </Group>
+                )}
+              </Stack>
+            </Paper>
+          </Box>
         </ScrollArea>
       </Box>
     </AppCard>
