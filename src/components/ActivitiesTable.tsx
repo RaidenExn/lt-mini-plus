@@ -7,12 +7,14 @@ import { fmtCurrency } from '../utils/formatters'
 export interface ClaimHistoryItem {
   file_id?: string | number
   file_name?: string
+  ra_file_name?: string
   transact_date?: string
   ra_id_payer?: string
   idPayer?: string
   payment_ref?: string
   conf_payer_payable?: number | string
   auth_payer_payable?: number | string
+  ra_payer_credit?: number | string
   ra_claim_comment?: string
   remarks?: string
   children?: any[]
@@ -54,6 +56,7 @@ export interface ActivityItem {
   payer_auth_id?: string
   claimAuthNumber?: string
   auth_number?: string
+  _has_ra?: boolean
   [key: string]: any
 }
 
@@ -70,27 +73,23 @@ const num = (val: any): number => {
 const hasRaData = (row: ActivityItem): boolean => {
   if (!row) return false
   if (row.derived_ra_status) {
-    const s = String(row.derived_ra_status).trim()
-    if (s.toLowerCase() === 'full remittance' || s.toLowerCase() === 'partial remittance') {
+    const s = String(row.derived_ra_status).trim().toLowerCase()
+    if (s === 'full remittance' || s === 'partial remittance' || s === 'remitted' || s === 'denied' || s === 'recovery') {
       return true
     }
   }
 
-  const claimGross = num(row.claim_net_payable || row.claim_net_pay || row.gross_amount)
-  const claimPatient = num(row.claim_patient_pay)
-  const claimPayer = num(row.claim_payer_pay || Math.max(0, claimGross - claimPatient))
-
   const raGross = num(row.total_ra_amount || row.ra_net_payable)
   const raPatient = num(row.ra_pat_payable || row.ra_patient_share)
-  const raPayer = num(row.ra_payer_payable || row.ra_payer_share || Math.max(0, raGross - raPatient))
+  const raPayer = num(row.ra_payer_payable || row.ra_payer_share)
 
   return (
     !!row._has_ra ||
     !!row.ra_id_payer ||
     !!row.payment_ref ||
-    raPayer > 0 ||
-    raPayer < 0 ||
-    ((row.claim_denial_code || '').trim() !== '' && (row.claim_denial_desc || '').trim() !== '')
+    raGross !== 0 ||
+    raPatient !== 0 ||
+    raPayer !== 0
   )
 }
 
@@ -111,7 +110,7 @@ const mapRaStatus = (row: ActivityItem): string => {
 
   const raGross = num(row.total_ra_amount || row.ra_net_payable)
   const raPatient = num(row.ra_pat_payable || row.ra_patient_share)
-  const raPayer = num(row.ra_payer_payable || row.ra_payer_share || Math.max(0, raGross - raPatient))
+  const raPayer = num(row.ra_payer_payable || row.ra_payer_share)
 
   const hasExplicitRa =
     !!row._has_ra ||
@@ -119,7 +118,8 @@ const mapRaStatus = (row: ActivityItem): string => {
     !!row.payment_ref ||
     raPayer > 0 ||
     raPayer < 0 ||
-    ((row.claim_denial_code || '').trim() !== '' && (row.claim_denial_desc || '').trim() !== '')
+    raGross > 0 ||
+    raGross < 0
 
   if (hasExplicitRa) {
     if (raPayer < 0) return 'Recovery'
@@ -147,8 +147,33 @@ const mapRaStatus = (row: ActivityItem): string => {
 }
 
 export function ActivitiesTable({ activities = [], claimHistory = [] }: ActivitiesTableProps) {
-  const hasClaimHistory = claimHistory && claimHistory.length > 0
-  const showRaColumns = useMemo(() => hasClaimHistory || anyActivityHasRa(activities), [activities, hasClaimHistory])
+  const hasRemittanceInHistory = useMemo(() => {
+    if (!claimHistory || claimHistory.length === 0) return false
+    return claimHistory.some((row) => {
+      const fileName = (row.file_name || row.ra_file_name || '').trim().toLowerCase()
+      const fileComment = (row.ra_claim_comment || row.remarks || '').trim()
+      const hasRaRemarks = Boolean(fileComment && fileComment !== '-')
+      const children = row.children || []
+
+      const hasExplicitRaCredit =
+        (row.ra_payer_credit !== undefined && row.ra_payer_credit !== null && parseFloat(String(row.ra_payer_credit)) > 0) ||
+        children.some((c) => c.ra_payer_credit !== null && c.ra_payer_credit !== undefined && parseFloat(String(c.ra_payer_credit)) > 0)
+
+      return (
+        hasExplicitRaCredit ||
+        hasRaRemarks ||
+        Boolean(row.payment_ref) ||
+        Boolean(row.ra_id_payer) ||
+        fileName.includes('rem_') ||
+        fileName.includes('rejected') ||
+        fileName.includes('ra_')
+      )
+    })
+  }, [claimHistory])
+
+  const showRaColumns = useMemo(() => {
+    return hasRemittanceInHistory || anyActivityHasRa(activities)
+  }, [activities, hasRemittanceInHistory])
 
   const totals = useMemo(() => {
     return activities.reduce(
