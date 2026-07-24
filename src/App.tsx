@@ -274,7 +274,7 @@ export default function App() {
               >
                 <ClinicalSummary
                   encounterData={encounterData}
-                  getSummaryPdfUrl={ehrService.getSummaryPdfUrl}
+                  getSummaryPdfUrl={(row) => ehrService.getSummaryPdfUrl(row)}
                   openPdfInNewTab={openPdfInNewTab}
                 />
               </Box>

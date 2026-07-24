@@ -19,6 +19,8 @@ interface DataTableCardProps {
   maxHeight?: string | number
   fixedLayout?: boolean
   minWidth?: number | string
+  verticalSpacing?: string | number
+  horizontalSpacing?: string | number
 }
 
 export const DataTableCard: React.FC<DataTableCardProps> = ({
@@ -31,7 +33,9 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
   children,
   maxHeight,
   fixedLayout = true,
-  minWidth
+  minWidth,
+  verticalSpacing = 'xs',
+  horizontalSpacing = 'xs'
 }) => {
   const calculatedMinWidth =
     minWidth ??
@@ -71,8 +75,8 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
           }}
         >
           <Table
-            verticalSpacing="xs"
-            horizontalSpacing="xs"
+            verticalSpacing={verticalSpacing}
+            horizontalSpacing={horizontalSpacing}
             highlightOnHover
             withColumnBorders
             fz="xs"

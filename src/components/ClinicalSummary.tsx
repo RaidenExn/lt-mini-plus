@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Box, Group, Text, Tooltip, Button, ScrollArea } from '@mantine/core'
 import { AppCard } from './common/AppCard'
 import { ExternalLink, FileText } from 'lucide-react'
@@ -12,6 +13,8 @@ interface ClinicalSummaryProps {
 }
 
 export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
+  const [loadingPdf, setLoadingPdf] = useState(false)
+
   if (!encounterData) return null
 
   function processSummaryHtml(html: string): string {
@@ -56,6 +59,21 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
     }
 
     return clean
+  }
+
+  const handleOpenPdf = async () => {
+    if (!encounterData?.selected) return
+    setLoadingPdf(true)
+    try {
+      const url = getSummaryPdfUrl(encounterData.selected)
+      if (url) {
+        openPdfInNewTab(url)
+      }
+    } catch (err) {
+      console.error('Failed to open summary PDF:', err)
+    } finally {
+      setLoadingPdf(false)
+    }
   }
 
   return (
@@ -184,11 +202,9 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
             size="xxs"
             variant="outline"
             color="orange"
+            loading={loadingPdf}
             leftSection={<ExternalLink size={11} />}
-            onClick={() => {
-              const url = getSummaryPdfUrl(encounterData.selected)
-              openPdfInNewTab(url)
-            }}
+            onClick={handleOpenPdf}
             fz={10}
             h={22}
             px={8}
