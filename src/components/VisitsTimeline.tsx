@@ -44,6 +44,8 @@ export function VisitsTimeline({ visits, currentEncounter }: VisitsTimelineProps
       columns={VISITS_COLUMNS}
       isEmpty={isEmpty}
       emptyText="No historic visits found."
+      verticalSpacing="2px"
+      horizontalSpacing="xs"
     >
       {visits?.map((visit, index) => {
         const status = visit.appointment_status || 'Consulted'
@@ -71,54 +73,54 @@ export function VisitsTimeline({ visits, currentEncounter }: VisitsTimelineProps
               fontWeight: isCurrent ? 800 : undefined
             }}
           >
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent ? 800 : 400}>
+            <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent ? 800 : 400}>
                 {rawVisitEnc || 'Encounter'}
               </Text>
             </Table.Td>
 
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent ? 800 : 400} c={isCurrent ? undefined : 'dimmed'}>
+            <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent ? 800 : 400} c={isCurrent ? undefined : 'dimmed'}>
                 {status}
               </Text>
             </Table.Td>
 
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>
+            <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
               {hasDiffDate ? (
                 <Tooltip label={`Invoice Date : ${invDate}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-                  <Text size="xs" fw={isCurrent || hasDiffDate ? 800 : 400} style={{ textDecoration: 'underline', cursor: 'help' }}>
+                  <Text size="xs" fz={11} fw={isCurrent || hasDiffDate ? 800 : 400} style={{ textDecoration: 'underline', cursor: 'help' }}>
                     {encDate}
                   </Text>
                 </Tooltip>
               ) : (
-                <Text size="xs" fw={isCurrent ? 800 : 400}>
+                <Text size="xs" fz={11} fw={isCurrent ? 800 : 400}>
                   {encDate || '-'}
                 </Text>
               )}
             </Table.Td>
 
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent ? 800 : 400} truncate style={{ maxWidth: 140 }}>
+            <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent ? 800 : 400} truncate style={{ maxWidth: 140 }}>
                 {visit.phy_name || 'N/A'}
               </Text>
             </Table.Td>
 
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent || isSelfPay ? 800 : 400}>
+            <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent || isSelfPay ? 800 : 400}>
                 {visit.payer_type || '-'}
               </Text>
             </Table.Td>
 
-            <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent ? 800 : 400}>
+            <Table.Td ta="right" style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent ? 800 : 400}>
                 {visit.payer_pay !== undefined && visit.payer_pay !== null && visit.payer_pay !== ''
                   ? String(visit.payer_pay)
                   : '-'}
               </Text>
             </Table.Td>
 
-            <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-              <Text size="xs" fw={isCurrent ? 800 : 400}>
+            <Table.Td ta="right" style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
+              <Text size="xs" fz={11} fw={isCurrent ? 800 : 400}>
                 {visit.patient_payable !== undefined && visit.patient_payable !== null && visit.patient_payable !== ''
                   ? String(visit.patient_payable)
                   : '-'}
