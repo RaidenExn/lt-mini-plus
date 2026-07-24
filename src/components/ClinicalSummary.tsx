@@ -17,12 +17,12 @@ interface ParsedClinicalSummary { metadata: SummaryMetadataItem[]; categories: S
 
 const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
 
-function loadHtml2Pdf(): Promise<any> {
+function loadJsPdf(): Promise<any> {
   return new Promise((resolve, reject) => {
-    if ((window as any).html2pdf) return resolve((window as any).html2pdf)
+    if ((window as any).jspdf) return resolve((window as any).jspdf.jsPDF)
     const s = document.createElement('script')
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
-    s.onload = () => resolve((window as any).html2pdf)
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+    s.onload = () => resolve((window as any).jspdf.jsPDF)
     s.onerror = reject
     document.head.appendChild(s)
   })
@@ -121,23 +121,122 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
     }
   }
 
-  const handleDownloadPdf = async () => {
-    const el = document.getElementById('clinical-summary-printable')
-    if (!el) return
+  const handleDownloadVectorPdf = async () => {
+    if (!parsed) return
     setDownloadingPdf(true)
+
     try {
-      const html2pdf = await loadHtml2Pdf()
+      const JSJsPdf = await loadJsPdf()
+      const doc = new JSJsPdf('p', 'mm', 'a4')
+
       const patientName = parsed.metadata.find((m) => m.label.toUpperCase().includes('NAME'))?.value || 'Patient'
+      const mpi = parsed.metadata.find((m) => m.label.toUpperCase().includes('MPI'))?.value || ''
       const safeName = patientName.replace(/[^a-zA-Z0-9_-]/g, '_')
-      await html2pdf().set({
-        margin: 8,
-        filename: `Clinical_Summary_${safeName}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      }).from(el).save()
+
+      let y = 14
+
+      // Header
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(13)
+      doc.setTextColor(217, 72, 15)
+      doc.text('CLINICAL SUMMARY', 14, y)
+      y += 3
+
+      doc.setDrawColor(245, 159, 0)
+      doc.setLineWidth(0.6)
+      doc.line(14, y, 196, y)
+      y += 6
+
+      // Metadata Banner
+      if (parsed.metadata.length > 0) {
+        const rowCount = Math.ceil(parsed.metadata.length / 3)
+        const metaBoxHeight = Math.max(12, rowCount * 10 + 2)
+
+        doc.setFillColor(248, 249, 250)
+        doc.setDrawColor(233, 236, 239)
+        doc.setLineWidth(0.3)
+        doc.roundedRect(14, y, 182, metaBoxHeight, 1.5, 1.5, 'FD')
+
+        let mX = 18
+        let mY = y + 5
+        let colIdx = 0
+
+        parsed.metadata.forEach((m) => {
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(6.5)
+          doc.setTextColor(120, 120, 120)
+          doc.text(m.label.toUpperCase(), mX, mY)
+
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(8.5)
+          doc.setTextColor(20, 20, 20)
+          const truncatedVal = m.value.length > 28 ? m.value.substring(0, 26) + '...' : m.value || '-'
+          doc.text(truncatedVal, mX, mY + 4.5)
+
+          colIdx++
+          if (colIdx % 3 === 0) {
+            colIdx = 0
+            mX = 18
+            mY += 10
+          } else {
+            mX += 60
+          }
+        })
+
+        y += metaBoxHeight + 6
+      }
+
+      // Categories
+      for (const cat of parsed.categories) {
+        if (y > 265) {
+          doc.addPage()
+          y = 14
+        }
+
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(9.5)
+        doc.setTextColor(217, 72, 15)
+        doc.text(cat.title.toUpperCase(), 18, y + 4)
+
+        doc.setFillColor(245, 159, 0)
+        doc.rect(14, y, 2, 6, 'F')
+        y += 8
+
+        for (const field of cat.fields) {
+          if (y > 270) {
+            doc.addPage()
+            y = 14
+          }
+
+          if (field.label) {
+            doc.setFont('helvetica', 'bold')
+            doc.setFontSize(7.5)
+            doc.setTextColor(110, 110, 110)
+            doc.text(field.label.toUpperCase(), 18, y)
+            y += 3.5
+          }
+
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(8.5)
+          doc.setTextColor(30, 30, 30)
+
+          const lines = doc.splitTextToSize(field.content, 174)
+          for (const line of lines) {
+            if (y > 275) {
+              doc.addPage()
+              y = 14
+            }
+            doc.text(line, 18, y)
+            y += 4
+          }
+          y += 2
+        }
+        y += 4
+      }
+
+      doc.save(`Clinical_Summary_${safeName}_${mpi || 'ENC'}.pdf`)
     } catch (err) {
-      console.error('Download PDF failed:', err)
+      console.error('Vector PDF generation failed:', err)
     } finally {
       setDownloadingPdf(false)
     }
@@ -152,8 +251,8 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         </Group>
 
         <Group gap={6}>
-          <Tooltip label="Download exact UI summary as PDF file" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-            <Button size="xxs" variant="light" color="orange" loading={downloadingPdf} leftSection={<Download size={11} />} onClick={handleDownloadPdf} fz={10} h={22} px={8}>
+          <Tooltip label="Download ultra-light vector PDF" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+            <Button size="xxs" variant="light" color="orange" loading={downloadingPdf} leftSection={<Download size={11} />} onClick={handleDownloadVectorPdf} fz={10} h={22} px={8}>
               Download PDF
             </Button>
           </Tooltip>
@@ -168,7 +267,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
-          <Stack gap="sm" p="md" id="clinical-summary-printable">
+          <Stack gap="sm" p="md">
             {parsed.metadata.length > 0 && (
               <Paper p="xs" px="sm" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
                 <Group gap="md" align="flex-start" wrap="wrap">
