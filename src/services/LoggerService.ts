@@ -376,18 +376,21 @@ class LoggerService {
         url = 'unknown'
       }
 
-      let displayUrl = url
+      let fullUrl = url
       try {
-        const p = new URL(url, window.location.origin)
-        displayUrl = p.pathname + p.search
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+          fullUrl = url
+        } else if (typeof window !== 'undefined') {
+          fullUrl = new URL(url, window.location.origin).href
+        }
       } catch {
-        /* keep raw */
+        fullUrl = url
       }
 
       // Log outgoing request dispatch
       self.log(
         'HTTP',
-        `REQ → ${method} ${displayUrl}`
+        `REQ → ${method} ${fullUrl}`
       )
 
       // Log raw JSON payload data sent to EHR servers right below the request
@@ -412,7 +415,7 @@ class LoggerService {
 
         self.log(
           response.status >= 400 ? 'ERROR' : 'HTTP',
-          `RES ← ${method} ${displayUrl}`,
+          `RES ← ${method} ${fullUrl}`,
           `${statusText} (${duration}ms)${compressionTag}${sizeTag}`
         )
         return response
@@ -420,7 +423,7 @@ class LoggerService {
         const duration = Math.round(performance.now() - startTime)
         self.log(
           'ERROR',
-          `RES ✖ ${method} ${displayUrl}`,
+          `RES ✖ ${method} ${fullUrl}`,
           `Failed (${duration}ms): ${err.message || 'Network Error'}`
         )
         throw err
