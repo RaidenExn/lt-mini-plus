@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, SimpleGrid, Stack } from '@mantine/core'
+import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack } from '@mantine/core'
 import { ExternalLink, FileText } from 'lucide-react'
 import { AppCard } from './common/AppCard'
 import { useThemeStore } from '../theme'
@@ -33,6 +33,8 @@ interface ParsedClinicalSummary {
   categories: SummaryCategory[]
   rawFallbackHtml?: string
 }
+
+const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
 
 function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
   if (!htmlString) return { metadata: [], categories: [] }
@@ -76,7 +78,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
     })
 
     if (categoryTables.length > 0) {
-      // Split document by category banners
       const bodyHtml = doc.body.innerHTML
 
       // Find all category banner positions
@@ -97,7 +98,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
           const nextIndex = idx + 1 < catMatches.length ? catMatches[idx + 1].index : bodyHtml.length
           const blockHtml = bodyHtml.substring(current.index, nextIndex)
 
-          // Parse fields inside blockHtml
           const blockDoc = parser.parseFromString(blockHtml, 'text/html')
           const fields: SummaryFieldItem[] = []
 
@@ -120,9 +120,16 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
                   return tblDoc.body.textContent || ''
                 })
 
-              const cleanContent = parser
+              let cleanContent = parser
                 .parseFromString(rawContent, 'text/html')
                 .body.textContent?.replace(/\n\s*\n/g, '\n')
+                .trim() || ''
+
+              // Filter out trailing duplicate category titles at bottom of content
+              cleanContent = cleanContent
+                .split('\n')
+                .filter((line) => !CATEGORY_NAMES_REGEX.test(line.trim()))
+                .join('\n')
                 .trim()
 
               if (cleanContent) {
@@ -133,8 +140,13 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
               }
             }
           } else {
-            // No explicit bold field labels found, treat whole block as single content
-            const cleanContent = blockDoc.body.textContent?.replace(/\n\s*\n/g, '\n').trim()
+            let cleanContent = blockDoc.body.textContent?.replace(/\n\s*\n/g, '\n').trim() || ''
+            cleanContent = cleanContent
+              .split('\n')
+              .filter((line) => !CATEGORY_NAMES_REGEX.test(line.trim()))
+              .join('\n')
+              .trim()
+
             if (cleanContent) {
               fields.push({ content: cleanContent })
             }
@@ -158,7 +170,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
         .replace(/<body[^>]*>/gi, '')
         .replace(/<\/body>/gi, '')
         .replace(/<\/html>/gi, '')
-      // Strip top header table if present
       clean = clean.replace(/<table[\s\S]*?Patient Name[\s\S]*?<\/table>/gi, '')
       rawFallbackHtml = clean.trim()
     }
@@ -235,21 +246,40 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
         <ScrollArea h="100%" type="auto">
           <Stack gap="sm" p="md">
-            {/* Header Telemetry Metadata Banner */}
+            {/* Flexible Telemetry Banner preventing text clipping */}
             {parsed.metadata.length > 0 && (
-              <Paper p="xs" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
-                <SimpleGrid cols={{ base: 2, sm: 3, md: 6 }} spacing="xs">
-                  {parsed.metadata.map((item, idx) => (
-                    <Box key={idx}>
-                      <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>
-                        {item.label}
-                      </Text>
-                      <Text size="xs" fw={700} truncate title={item.value}>
-                        {item.value || '-'}
-                      </Text>
-                    </Box>
-                  ))}
-                </SimpleGrid>
+              <Paper p="xs" px="sm" radius="sm" withBorder style={{ backgroundColor: 'var(--mantine-color-body)' }}>
+                <Group gap="md" align="flex-start" wrap="wrap">
+                  {parsed.metadata.map((item, idx) => {
+                    const isLongField = item.label.toUpperCase().includes('NAME') || item.label.toUpperCase().includes('DOCTOR')
+                    return (
+                      <Box
+                        key={idx}
+                        style={{
+                          flex: isLongField ? '1 1 200px' : '0 1 auto',
+                          minWidth: isLongField ? '180px' : '110px'
+                        }}
+                      >
+                        <Text size="8px" c="dimmed" fw={700} tt="uppercase" style={{ letterSpacing: '0.04em' }}>
+                          {item.label}
+                        </Text>
+                        <Tooltip label={item.value} disabled={!item.value} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                          <Text
+                            size="xs"
+                            fw={700}
+                            style={{
+                              lineHeight: 1.3,
+                              wordBreak: 'break-word',
+                              whiteSpace: 'normal'
+                            }}
+                          >
+                            {item.value || '-'}
+                          </Text>
+                        </Tooltip>
+                      </Box>
+                    )
+                  })}
+                </Group>
               </Paper>
             )}
 
@@ -279,7 +309,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                             {field.label}
                           </Text>
                         )}
-                        <Text size="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                        <Text size="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45, wordBreak: 'break-word' }}>
                           {field.content}
                         </Text>
                       </Box>
