@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack } from '@mantine/core'
-import { ExternalLink, FileText, Printer } from 'lucide-react'
+import { ExternalLink, FileText, Download } from 'lucide-react'
 import { AppCard } from './common/AppCard'
 import { useThemeStore } from '../theme'
 
@@ -36,6 +36,20 @@ interface ParsedClinicalSummary {
 
 const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
 
+function loadHtml2Pdf(): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if ((window as any).html2pdf) {
+      resolve((window as any).html2pdf)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+    script.onload = () => resolve((window as any).html2pdf)
+    script.onerror = () => reject(new Error('Failed to load html2pdf library'))
+    document.head.appendChild(script)
+  })
+}
+
 function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
   if (!htmlString) return { metadata: [], categories: [] }
 
@@ -70,7 +84,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
     // 2. Dynamic Category & Field Extraction
     const categories: SummaryCategory[] = []
 
-    // Locate category table banners (e.g. <table bgcolor="...">)
     const categoryTables = tables.filter((t) => {
       const bg = t.getAttribute('bgcolor')
       const style = t.getAttribute('style') || ''
@@ -80,7 +93,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
     if (categoryTables.length > 0) {
       const bodyHtml = doc.body.innerHTML
 
-      // Find all category banner positions
       const catMatches: Array<{ title: string; index: number }> = []
       const catRegex = /<table[^>]*bgcolor=["']?[^"'>]+["']?[^>]*>[\s\S]*?<b>\s*([^<]+)\s*<\/b>[\s\S]*?<\/table>/gi
       let match: RegExpExecArray | null
@@ -101,7 +113,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
           const blockDoc = parser.parseFromString(blockHtml, 'text/html')
           const fields: SummaryFieldItem[] = []
 
-          // Split block by bold label tags e.g. <b>Field Name : </b>
           const fieldParts = blockHtml.split(/<b>\s*([^:<]+?)\s*:\s*<\/b>/gi)
 
           if (fieldParts.length > 1) {
@@ -109,7 +120,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
               const fieldLabel = fieldParts[fIdx].trim()
               let rawContent = fieldParts[fIdx + 1] || ''
 
-              // Clean HTML formatting in content
               rawContent = rawContent
                 .replace(/<div style=["']?line-height:[^"'>]+["']?>/gi, '')
                 .replace(/<\/div>/gi, '')
@@ -125,7 +135,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
                 .body.textContent?.replace(/\n\s*\n/g, '\n')
                 .trim() || ''
 
-              // Filter out trailing duplicate category titles at bottom of content
               cleanContent = cleanContent
                 .split('\n')
                 .filter((line) => !CATEGORY_NAMES_REGEX.test(line.trim()))
@@ -162,7 +171,6 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
       }
     }
 
-    // Fallback if structured parsing yields no categories
     let rawFallbackHtml = ''
     if (categories.length === 0) {
       let clean = htmlString
@@ -184,6 +192,7 @@ function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
 export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
   const primaryColor = useThemeStore((state) => state.primaryColor)
   const [loadingPdf, setLoadingPdf] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   const parsed = useMemo(() => {
     return parseEmrSummaryHtml(encounterData?.summaryHtml || '')
@@ -206,135 +215,87 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
     }
   }
 
-  const handlePrintSummaryUi = () => {
+  const handleDownloadSummaryPdf = async () => {
     if (!parsed) return
+    setDownloadingPdf(true)
 
-    const patientName = parsed.metadata.find((m) => m.label.toUpperCase().includes('NAME'))?.value || 'Patient'
-    const mpi = parsed.metadata.find((m) => m.label.toUpperCase().includes('MPI'))?.value || ''
+    try {
+      const html2pdf = await loadHtml2Pdf()
 
-    const printWindowHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Clinical Summary - ${patientName} ${mpi ? `(${mpi})` : ''}</title>
-  <style>
-    @page { size: A4; margin: 12mm; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #111;
-      background: #fff;
-      margin: 0;
-      padding: 0;
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    .header-title {
-      font-size: 14px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      border-bottom: 2px solid #f59f00;
-      padding-bottom: 4px;
-      margin-bottom: 12px;
-      color: #333;
-    }
-    .meta-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      background: #f8f9fa;
-      border: 1px solid #e9ecef;
-      border-radius: 4px;
-      padding: 8px 12px;
-      margin-bottom: 14px;
-    }
-    .meta-item { flex: 1 1 140px; }
-    .meta-label { font-size: 8px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: 0.04em; }
-    .meta-val { font-size: 10px; font-weight: 700; color: #111; margin-top: 1px; }
-    .cat-card {
-      border: 1px solid #e9ecef;
-      border-left: 4px solid #f59f00;
-      border-radius: 4px;
-      padding: 8px 12px;
-      margin-bottom: 10px;
-      page-break-inside: avoid;
-    }
-    .cat-title {
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: #d9480f;
-      letter-spacing: 0.03em;
-      margin-bottom: 6px;
-    }
-    .field-box { margin-bottom: 6px; }
-    .field-label { font-size: 9px; font-weight: 700; color: #666; text-transform: uppercase; margin-bottom: 1px; }
-    .field-content { font-size: 10.5px; white-space: pre-wrap; color: #222; }
-  </style>
-</head>
-<body>
-  <div class="header-title">Clinical Summary</div>
-  ${
-    parsed.metadata.length > 0
-      ? `<div class="meta-grid">
-    ${parsed.metadata
-      .map(
-        (m) => `<div class="meta-item">
-      <div class="meta-label">${m.label}</div>
-      <div class="meta-val">${m.value || '-'}</div>
-    </div>`
-      )
-      .join('')}
-  </div>`
-      : ''
-  }
-  ${parsed.categories
-    .map(
-      (cat) => `<div class="cat-card">
-    <div class="cat-title">${cat.title}</div>
-    ${cat.fields
-      .map(
-        (f) => `<div class="field-box">
-      ${f.label ? `<div class="field-label">${f.label}</div>` : ''}
-      <div class="field-content">${f.content}</div>
-    </div>`
-      )
-      .join('')}
-  </div>`
-    )
-    .join('')}
-</body>
-</html>`
+      const patientName = parsed.metadata.find((m) => m.label.toUpperCase().includes('NAME'))?.value || 'Patient'
+      const mpi = parsed.metadata.find((m) => m.label.toUpperCase().includes('MPI'))?.value || ''
+      const safePatientName = patientName.replace(/[^a-zA-Z0-9_-]/g, '_')
 
-    const iframe = document.createElement('iframe')
-    iframe.style.position = 'fixed'
-    iframe.style.right = '0'
-    iframe.style.bottom = '0'
-    iframe.style.width = '0'
-    iframe.style.height = '0'
-    iframe.style.border = '0'
-    document.body.appendChild(iframe)
+      const container = document.createElement('div')
+      container.style.position = 'absolute'
+      container.style.left = '-9999px'
+      container.style.top = '-9999px'
+      container.style.width = '750px'
+      container.style.backgroundColor = '#ffffff'
+      container.style.padding = '20px'
+      container.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      container.style.color = '#111'
 
-    const doc = iframe.contentWindow?.document
-    if (doc) {
-      doc.open()
-      doc.write(printWindowHtml)
-      doc.close()
-      setTimeout(() => {
-        iframe.contentWindow?.focus()
-        iframe.contentWindow?.print()
-        setTimeout(() => {
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe)
-          }
-        }, 1000)
-      }, 50)
+      container.innerHTML = `
+        <div style="font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid #f59f00; padding-bottom: 4px; margin-bottom: 12px; color: #333;">
+          Clinical Summary
+        </div>
+        ${
+          parsed.metadata.length > 0
+            ? `<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 8px 12px; margin-bottom: 14px;">
+          ${parsed.metadata
+            .map(
+              (m) => `<div style="flex: 1 1 140px;">
+            <div style="font-size: 8px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: 0.04em;">${m.label}</div>
+            <div style="font-size: 10px; font-weight: 700; color: #111; margin-top: 1px;">${m.value || '-'}</div>
+          </div>`
+            )
+            .join('')}
+        </div>`
+            : ''
+        }
+        ${parsed.categories
+          .map(
+            (cat) => `<div style="border: 1px solid #e9ecef; border-left: 4px solid #f59f00; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; page-break-inside: avoid;">
+          <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #d9480f; letter-spacing: 0.03em; margin-bottom: 6px;">${cat.title}</div>
+          ${cat.fields
+            .map(
+              (f) => `<div style="margin-bottom: 6px;">
+            ${f.label ? `<div style="font-size: 9px; font-weight: 700; color: #666; text-transform: uppercase; margin-bottom: 1px;">${f.label}</div>` : ''}
+            <div style="font-size: 10.5px; white-space: pre-wrap; color: #222; line-height: 1.4;">${f.content}</div>
+          </div>`
+            )
+            .join('')}
+        </div>`
+          )
+          .join('')}
+      `
+
+      document.body.appendChild(container)
+
+      const opt = {
+        margin: [10, 10, 10, 10],
+        filename: `Clinical_Summary_${safePatientName}_${mpi || 'ENC'}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }
+
+      await html2pdf().set(opt).from(container).save()
+
+      if (document.body.contains(container)) {
+        document.body.removeChild(container)
+      }
+    } catch (err) {
+      console.error('Failed to download UI PDF:', err)
+    } finally {
+      setDownloadingPdf(false)
     }
   }
 
   return (
     <AppCard p={0} h="100%" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Card Header matching other cards with Open PDF and Print UI PDF buttons inline */}
+      {/* Card Header matching other cards with Download UI PDF and Open PDF buttons inline */}
       <Group
         justify="space-between"
         align="center"
@@ -352,18 +313,19 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         </Group>
 
         <Group gap={6}>
-          <Tooltip label="Print exact UI summary layout as PDF" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+          <Tooltip label="Instantly download exact UI summary layout as PDF file" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
             <Button
               size="xxs"
               variant="light"
               color="orange"
-              leftSection={<Printer size={11} />}
-              onClick={handlePrintSummaryUi}
+              loading={downloadingPdf}
+              leftSection={<Download size={11} />}
+              onClick={handleDownloadSummaryPdf}
               fz={10}
               h={22}
               px={8}
             >
-              Print UI PDF
+              Download PDF
             </Button>
           </Tooltip>
 
