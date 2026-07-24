@@ -97,6 +97,66 @@ class LoggerService {
     this.notify()
   }
 
+  // Pino-compatible logger interface helpers
+  info(objOrMsg: any, msg?: string) {
+    this.pinoLog('INFO', objOrMsg, msg)
+  }
+
+  warn(objOrMsg: any, msg?: string) {
+    this.pinoLog('WARN', objOrMsg, msg)
+  }
+
+  error(objOrMsg: any, msg?: string) {
+    this.pinoLog('ERROR', objOrMsg, msg)
+  }
+
+  debug(objOrMsg: any, msg?: string) {
+    this.pinoLog('INFO', objOrMsg, msg)
+  }
+
+  http(objOrMsg: any, msg?: string) {
+    this.pinoLog('HTTP', objOrMsg, msg)
+  }
+
+  child(bindings: Record<string, any>) {
+    const self = this
+    const prefix = bindings?.module ? `[${bindings.module}] ` : ''
+    return {
+      info(objOrMsg: any, msg?: string) {
+        self.pinoLog('INFO', objOrMsg, msg, prefix)
+      },
+      warn(objOrMsg: any, msg?: string) {
+        self.pinoLog('WARN', objOrMsg, msg, prefix)
+      },
+      error(objOrMsg: any, msg?: string) {
+        self.pinoLog('ERROR', objOrMsg, msg, prefix)
+      },
+      debug(objOrMsg: any, msg?: string) {
+        self.pinoLog('INFO', objOrMsg, msg, prefix)
+      },
+      http(objOrMsg: any, msg?: string) {
+        self.pinoLog('HTTP', objOrMsg, msg, prefix)
+      }
+    }
+  }
+
+  private pinoLog(category: LogCategory, objOrMsg: any, msg?: string, prefix = '') {
+    if (typeof objOrMsg === 'string') {
+      this.log(category, `${prefix}${objOrMsg}`)
+    } else if (objOrMsg && typeof objOrMsg === 'object') {
+      const mainMsg = `${prefix}${msg || ''}`.trim() || 'Log Entry'
+      let details: string | undefined = undefined
+      try {
+        details = JSON.stringify(objOrMsg)
+      } catch {
+        details = String(objOrMsg)
+      }
+      this.log(category, mainMsg, details)
+    } else {
+      this.log(category, `${prefix}${String(objOrMsg)}`)
+    }
+  }
+
   private scheduleFlush() {
     if (this.pendingBuffer.length >= 15) {
       this.flushPending()
