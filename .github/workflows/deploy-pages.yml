@@ -60,7 +60,7 @@ jobs:
         run: rm -rf node_modules ~/.bun/install/cache
 
       - name: Install Dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
 
       - name: Type Check
         if: ${{ inputs.enable_type_check }}
