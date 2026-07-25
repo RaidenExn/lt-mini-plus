@@ -74,7 +74,13 @@ const hasRaData = (row: ActivityItem): boolean => {
   if (!row) return false
   if (row.derived_ra_status) {
     const s = String(row.derived_ra_status).trim().toLowerCase()
-    if (s === 'full remittance' || s === 'partial remittance' || s === 'remitted' || s === 'denied' || s === 'recovery') {
+    if (
+      s === 'full remittance' ||
+      s === 'partial remittance' ||
+      s === 'remitted' ||
+      s === 'denied' ||
+      s === 'recovery'
+    ) {
       return true
     }
   }
@@ -83,14 +89,7 @@ const hasRaData = (row: ActivityItem): boolean => {
   const raPatient = num(row.ra_pat_payable || row.ra_patient_share)
   const raPayer = num(row.ra_payer_payable || row.ra_payer_share)
 
-  return (
-    !!row._has_ra ||
-    !!row.ra_id_payer ||
-    !!row.payment_ref ||
-    raGross !== 0 ||
-    raPatient !== 0 ||
-    raPayer !== 0
-  )
+  return !!row._has_ra || !!row.ra_id_payer || !!row.payment_ref || raGross !== 0 || raPatient !== 0 || raPayer !== 0
 }
 
 const anyActivityHasRa = (activities: ActivityItem[]): boolean => activities.some(hasRaData)
@@ -113,13 +112,7 @@ const mapRaStatus = (row: ActivityItem): string => {
   const raPayer = num(row.ra_payer_payable || row.ra_payer_share)
 
   const hasExplicitRa =
-    !!row._has_ra ||
-    !!row.ra_id_payer ||
-    !!row.payment_ref ||
-    raPayer > 0 ||
-    raPayer < 0 ||
-    raGross > 0 ||
-    raGross < 0
+    !!row._has_ra || !!row.ra_id_payer || !!row.payment_ref || raPayer > 0 || raPayer < 0 || raGross > 0 || raGross < 0
 
   if (hasExplicitRa) {
     if (raPayer < 0) return 'Recovery'
@@ -156,8 +149,13 @@ export function ActivitiesTable({ activities = [], claimHistory = [] }: Activiti
       const children = row.children || []
 
       const hasExplicitRaCredit =
-        (row.ra_payer_credit !== undefined && row.ra_payer_credit !== null && parseFloat(String(row.ra_payer_credit)) > 0) ||
-        children.some((c) => c.ra_payer_credit !== null && c.ra_payer_credit !== undefined && parseFloat(String(c.ra_payer_credit)) > 0)
+        (row.ra_payer_credit !== undefined &&
+          row.ra_payer_credit !== null &&
+          parseFloat(String(row.ra_payer_credit)) > 0) ||
+        children.some(
+          (c) =>
+            c.ra_payer_credit !== null && c.ra_payer_credit !== undefined && parseFloat(String(c.ra_payer_credit)) > 0
+        )
 
       return (
         hasExplicitRaCredit ||

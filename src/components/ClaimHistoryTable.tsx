@@ -162,7 +162,15 @@ export function ClaimHistoryTable({ claimHistory = [] }: ClaimHistoryTableProps)
                         </ActionIcon>
 
                         {/* 2. Mode Badge Column (Fixed Width Slot: 165px, Left-Aligned Natural-Width Badge) */}
-                        <Box style={{ width: 165, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+                        <Box
+                          style={{
+                            width: 165,
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'flex-start'
+                          }}
+                        >
                           <Badge size="xs" variant="light" color={badgeColor} style={{ flexShrink: 0 }}>
                             {badgeLabel}
                           </Badge>
@@ -286,9 +294,16 @@ export function ClaimHistoryTable({ claimHistory = [] }: ClaimHistoryTableProps)
                               const denialCode = child.denialCode || '-'
 
                               return (
-                                <Table.Tr key={`child-${cIdx}`} style={{ backgroundColor: 'var(--mantine-color-body)' }}>
+                                <Table.Tr
+                                  key={`child-${cIdx}`}
+                                  style={{ backgroundColor: 'var(--mantine-color-body)' }}
+                                >
                                   <Table.Td style={{ paddingLeft: 12 }}>
-                                    <Text size="xs" fw={400} style={{ fontFamily: 'var(--mantine-font-family-monospace)' }}>
+                                    <Text
+                                      size="xs"
+                                      fw={400}
+                                      style={{ fontFamily: 'var(--mantine-font-family-monospace)' }}
+                                    >
                                       {code}
                                     </Text>
                                   </Table.Td>
@@ -334,7 +349,10 @@ export function ClaimHistoryTable({ claimHistory = [] }: ClaimHistoryTableProps)
                                         fw={400}
                                         c={
                                           child.ra_payer_credit && parseFloat(String(child.ra_payer_credit)) > 0
-                                            ? parseFloat(String(child.ra_payer_credit)) >= parseFloat(String(child.auth_payer_payable || child.conf_payer_payable || 0))
+                                            ? parseFloat(String(child.ra_payer_credit)) >=
+                                              parseFloat(
+                                                String(child.auth_payer_payable || child.conf_payer_payable || 0)
+                                              )
                                               ? 'green'
                                               : 'orange'
                                             : 'dimmed'
@@ -366,7 +384,10 @@ export function ClaimHistoryTable({ claimHistory = [] }: ClaimHistoryTableProps)
                             <Text size="xs" fw={700} c="dimmed" style={{ flexShrink: 0 }}>
                               RA Remarks:
                             </Text>
-                            <Text size="xs" style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap', flex: 1, lineHeight: 1.45 }}>
+                            <Text
+                              size="xs"
+                              style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap', flex: 1, lineHeight: 1.45 }}
+                            >
                               {fileComment}
                             </Text>
                           </Group>

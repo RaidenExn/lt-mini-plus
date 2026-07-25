@@ -129,7 +129,8 @@ export function LogsView() {
     } catch {
       return (
         <Text component="span" c="dimmed" fz="10.5px">
-          {' '}({details})
+          {' '}
+          ({details})
         </Text>
       )
     }
@@ -207,7 +208,13 @@ export function LogsView() {
         </Group>
 
         <Group gap="xs" wrap="nowrap">
-          <Tooltip label="Export all system logs as a .log file" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+          <Tooltip
+            label="Export all system logs as a .log file"
+            openDelay={0}
+            closeDelay={0}
+            withinPortal
+            zIndex={3000}
+          >
             <Button
               size="xxs"
               variant="outline"
@@ -222,7 +229,13 @@ export function LogsView() {
             </Button>
           </Tooltip>
 
-          <Tooltip label="Clear all live and persistent system logs" openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+          <Tooltip
+            label="Clear all live and persistent system logs"
+            openDelay={0}
+            closeDelay={0}
+            withinPortal
+            zIndex={3000}
+          >
             <Button
               size="xxs"
               variant="outline"

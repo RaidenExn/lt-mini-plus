@@ -178,6 +178,7 @@ Optimize for responsiveness.
 * Avoid unnecessary renders.
 * Keep render paths lightweight.
 * Remove unnecessary work before optimizing algorithms.
+* **Parallelize Independent API Requests**: When assembling data from multiple endpoints (bundle assembly, composite views), identify requests with no data dependencies and fire them concurrently using `Promise.all`. Do not `await` independent requests sequentially — sum latency becomes max latency.
 
 ---
 

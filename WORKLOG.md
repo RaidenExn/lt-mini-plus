@@ -26,4 +26,15 @@
 - **Touch-friendly Scrollable Tables**: Wrapped tabular views in `ActiveDiagnoses.tsx`, `LabResults.tsx`, and `VisitsTimeline.tsx` within native `<Table.ScrollContainer>` to ensure perfect horizontal scrolling on mobile viewports.
 - **Verification**: Ran both Prettier formatter (`bun run format`) and full production build compilation (`bun run build`) successfully with zero warnings/errors.
 
-Project Status: Responsive UI optimizations fully completed. Codebase is clean, highly adaptive, and production-ready.
+## 2026-07-25
+- **Fixed LAB & RADIOLOGY RESULTS Data Disappearing**: The root cause was a field name mismatch between `buildBundleFromResponses()` (stored raw snake_case API data: `reported_date`, `file_name`) and `LabResults.tsx` (rendered camelCase: `reportedDate`, `name`). Applied the same mapping in `buildBundleFromResponses()` — consistent with `fetchAttachments()` — so initial load, cache, and date-filtered results all use the same `Attachment` format.
+- **Fixed useEffect Reference Equality**: Replaced `prevRef !== attachments` with `deepEqual` (JSON.stringify compare) in `LabResults.tsx` so parent re-renders with the same data don't reset the user's date filter.
+- **Files changed**: `src/services/EhrService.ts` (line 576-588), `src/components/LabResults.tsx` (lines 1, 10-12, 41, 43, 46, 54)
+- **Verification**: Formatted with `bun run format`, type-checked with `tsc --noEmit`, production build with `bun run build` — all zero errors.
+
+## 2026-07-25 (second)
+- **Reworked ClinicalSummary component**: Removed jsPDF client-side PDF download (deleted `loadJsPdf()` CDN script injection, `handleDownloadVectorPdf()` PDF layout logic, `downloadingPdf` state, and "Download PDF" button). Replaced custom `AppCard` wrapper with native Mantine `Card` + `Card.Section` with `withBorder`. Converted ~20 inline `style` objects to Mantine theme-aware props (`bg`, `c`, `fw`, `fz`, `tt`, `lts`, `lh`, `ta`). Dark/light mode now handled natively via Mantine theme tokens instead of manual CSS var fallbacks.
+- **Files changed**: `src/components/ClinicalSummary.tsx` (377 lines, down from 634 — 40% reduction)
+- **Verification**: Formatted, type-checked (`tsc --noEmit`), production build (`bun run build`) — all zero errors.
+
+Project Status: LAB & RADIOLOGY RESULTS data disappearing fixed. Initial load, cached data, and date-filtered results all render correctly. ClinicalSummary simplified — jsPDF removed, pure Mantine components, native dark/light mode.

@@ -121,24 +121,42 @@ export function NavigationTabs({ encounterData }: NavigationTabsProps) {
 
         <Group gap="xs" align="center" wrap="nowrap">
           {(rawMpi || rawApptStatus || rawClaimQueueStatus) && (
-            <AppCard px="xs" py={1} style={{ height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <AppCard
+              px="xs"
+              py={1}
+              style={{ height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
               <Group gap={6} align="center" wrap="nowrap">
                 {rawMpi && (
                   <Tooltip label={`MPI: ${rawMpi}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
                     <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
-                      MPI: <Text component="span" fw={500}>{rawMpi}</Text>
+                      MPI:{' '}
+                      <Text component="span" fw={500}>
+                        {rawMpi}
+                      </Text>
                     </Text>
                   </Tooltip>
                 )}
 
                 {rawMpi && (rawApptStatus || rawClaimQueueStatus) && (
-                  <Text size="xs" c="dimmed" style={{ opacity: 0.4, flexShrink: 0 }}>|</Text>
+                  <Text size="xs" c="dimmed" style={{ opacity: 0.4, flexShrink: 0 }}>
+                    |
+                  </Text>
                 )}
 
                 {rawApptStatus && (
-                  <Tooltip label={`Appointment Status: ${rawApptStatus}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                  <Tooltip
+                    label={`Appointment Status: ${rawApptStatus}`}
+                    openDelay={0}
+                    closeDelay={0}
+                    withinPortal
+                    zIndex={3000}
+                  >
                     <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
-                      Appointment Status: <Text component="span" fw={500}>{rawApptStatus}</Text>
+                      Appointment Status:{' '}
+                      <Text component="span" fw={500}>
+                        {rawApptStatus}
+                      </Text>
                     </Text>
                   </Tooltip>
                 )}
@@ -150,9 +168,18 @@ export function NavigationTabs({ encounterData }: NavigationTabsProps) {
                 )}
 
                 {rawClaimQueueStatus && (
-                  <Tooltip label={`Claim Queue Status: ${rawClaimQueueStatus}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+                  <Tooltip
+                    label={`Claim Queue Status: ${rawClaimQueueStatus}`}
+                    openDelay={0}
+                    closeDelay={0}
+                    withinPortal
+                    zIndex={3000}
+                  >
                     <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap' }}>
-                      Claim Queue: <Text component="span" fw={500}>{rawClaimQueueStatus}</Text>
+                      Claim Queue:{' '}
+                      <Text component="span" fw={500}>
+                        {rawClaimQueueStatus}
+                      </Text>
                     </Text>
                   </Tooltip>
                 )}

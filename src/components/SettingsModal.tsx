@@ -162,10 +162,16 @@ export function SettingsModal() {
         }}
       >
         <Tabs.List mb="sm">
-          <Tabs.Tab value="storage" leftSection={<Database size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}>
+          <Tabs.Tab
+            value="storage"
+            leftSection={<Database size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}
+          >
             STORAGE
           </Tabs.Tab>
-          <Tabs.Tab value="appearance" leftSection={<Palette size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}>
+          <Tabs.Tab
+            value="appearance"
+            leftSection={<Palette size={13} color={`var(--mantine-color-${primaryColor}-filled)`} />}
+          >
             APPEARANCE
           </Tabs.Tab>
         </Tabs.List>
@@ -295,26 +301,11 @@ export function SettingsModal() {
                 </Group>
               </Stack>
 
-              <TokenSlider
-                label="BORDER RADIUS"
-                value={radius}
-                onChange={setRadius}
-                color={primaryColor}
-              />
+              <TokenSlider label="BORDER RADIUS" value={radius} onChange={setRadius} color={primaryColor} />
 
-              <TokenSlider
-                label="FONT SIZE SCALE"
-                value={fontSize}
-                onChange={setFontSize}
-                color={primaryColor}
-              />
+              <TokenSlider label="FONT SIZE SCALE" value={fontSize} onChange={setFontSize} color={primaryColor} />
 
-              <TokenSlider
-                label="COMPONENT DENSITY"
-                value={density}
-                onChange={setDensity}
-                color={primaryColor}
-              />
+              <TokenSlider label="COMPONENT DENSITY" value={density} onChange={setDensity} color={primaryColor} />
             </Stack>
           </Box>
         </Tabs.Panel>

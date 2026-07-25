@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Table, Tooltip, Button, Text, Group, Loader } from '@mantine/core'
 import { ExternalLink, Calendar } from 'lucide-react'
 import { DatePickerInput } from '@mantine/dates'
@@ -6,6 +6,10 @@ import { DataTableCard } from './common/DataTableCard'
 import { useThemeStore } from '../theme'
 import { getDefaultDatePreset, formatApiDate } from '../utils/dateUtils'
 import { ehrService } from '../services/EhrService'
+
+function deepEqual(a: any, b: any): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
 
 interface Attachment {
   reportedDate: string
@@ -36,9 +40,10 @@ export function LabResults({ attachments, openPdfInNewTab, selectedRow }: LabRes
 
   const prevAttachmentsRef = useRef(attachments)
   const prevRowRef = useRef(selectedRow)
+  const attachmentsKey = useMemo(() => JSON.stringify(attachments), [attachments])
 
   useEffect(() => {
-    if (prevAttachmentsRef.current !== attachments || prevRowRef.current !== selectedRow) {
+    if (!deepEqual(prevAttachmentsRef.current, attachments) || !deepEqual(prevRowRef.current, selectedRow)) {
       prevAttachmentsRef.current = attachments
       prevRowRef.current = selectedRow
       setDisplayAttachments(attachments || [])
@@ -46,7 +51,7 @@ export function LabResults({ attachments, openPdfInNewTab, selectedRow }: LabRes
       setStartDate(defaultStart)
       setEndDate(defaultEnd)
     }
-  }, [attachments, selectedRow])
+  }, [attachmentsKey, selectedRow])
 
   const handleStartDateChange = async (val: any) => {
     const newStart = val ? (val instanceof Date ? val : new Date(val)) : null

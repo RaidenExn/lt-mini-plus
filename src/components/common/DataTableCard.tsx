@@ -71,7 +71,8 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
         <ScrollArea
           type="auto"
           style={{
-            maxHeight: maxHeight !== undefined ? (typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight) : undefined
+            maxHeight:
+              maxHeight !== undefined ? (typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight) : undefined
           }}
         >
           <Table

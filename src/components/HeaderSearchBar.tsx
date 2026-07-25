@@ -133,7 +133,6 @@ export const HeaderSearchBar: React.FC<HeaderSearchBarProps> = ({
           <Box visibleFrom="sm">paste & load</Box>
         </Flex>
       </Button>
-
     </Group>
   )
 }

@@ -106,9 +106,7 @@ export function useClaimHistory(claimHistory: ClaimHistoryItem[] = []) {
         ).toLowerCase()
 
         const isReconciliation =
-          reasonStr.includes('reconcil') ||
-          reasonStr.includes('recon') ||
-          fileName.toLowerCase().includes('recon')
+          reasonStr.includes('reconcil') || reasonStr.includes('recon') || fileName.toLowerCase().includes('recon')
 
         if (isReconciliation) {
           reconCount += 1
@@ -146,8 +144,7 @@ export function useClaimHistory(claimHistory: ClaimHistoryItem[] = []) {
       }
     })
 
-    const lastFileMode =
-      processedHistory.length > 0 ? processedHistory[processedHistory.length - 1].badgeLabel : null
+    const lastFileMode = processedHistory.length > 0 ? processedHistory[processedHistory.length - 1].badgeLabel : null
 
     return {
       processedHistory,

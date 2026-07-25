@@ -40,7 +40,9 @@ export function ActiveDiagnoses({ diagnoses }: ActiveDiagnosesProps) {
               </Text>
             </Table.Td>
             <Table.Td style={{ padding: '3px 8px' }}>
-              <Text size="xs" fz={11}>{diag.desc}</Text>
+              <Text size="xs" fz={11}>
+                {diag.desc}
+              </Text>
             </Table.Td>
             <Table.Td ta="right" style={{ padding: '2px 8px' }}>
               <Badge size="xs" color={isPrimary ? 'orange' : 'gray'} variant="light" h={18} fz={10} px={6}>

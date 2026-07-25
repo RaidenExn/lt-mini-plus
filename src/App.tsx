@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { AppShell, AppShellHeader, AppShellMain, Text, Box, ScrollArea, Stack, Center, Flex, Group } from '@mantine/core'
+import {
+  AppShell,
+  AppShellHeader,
+  AppShellMain,
+  Text,
+  Box,
+  ScrollArea,
+  Stack,
+  Center,
+  Flex,
+  Group
+} from '@mantine/core'
 import { showToast } from './utils/toast'
 import { formatBytes } from './utils/formatters'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -127,9 +138,7 @@ export default function App() {
 
     loadCachedList()
 
-    const formattedTime = data.durationMs >= 1000 
-      ? `${(data.durationMs / 1000).toFixed(2)}s` 
-      : `${data.durationMs}ms`
+    const formattedTime = data.durationMs >= 1000 ? `${(data.durationMs / 1000).toFixed(2)}s` : `${data.durationMs}ms`
 
     if (data.isCached) {
       showToast({
@@ -216,8 +225,20 @@ export default function App() {
           p={0}
         >
           <Flex direction="column" h="100%" justify="center">
-            <Box h={42} px="md" style={{ borderBottom: '1px solid var(--mantine-color-border)', display: 'flex', alignItems: 'center' }}>
-              <Group justify="space-between" align="center" h="100%" px={0} gap={6} wrap="nowrap" style={{ width: '100%' }}>
+            <Box
+              h={42}
+              px="md"
+              style={{ borderBottom: '1px solid var(--mantine-color-border)', display: 'flex', alignItems: 'center' }}
+            >
+              <Group
+                justify="space-between"
+                align="center"
+                h="100%"
+                px={0}
+                gap={6}
+                wrap="nowrap"
+                style={{ width: '100%' }}
+              >
                 <PatientBanner encounterData={encounterData} />
                 <HeaderSearchBar
                   searchQuery={searchQuery}
@@ -241,7 +262,11 @@ export default function App() {
           </Flex>
         </AppShellHeader>
 
-        <AppShellMain h="calc(100dvh - 80px)" display="flex" style={{ overflow: 'hidden', flexDirection: 'column', position: 'relative' }}>
+        <AppShellMain
+          h="calc(100dvh - 80px)"
+          display="flex"
+          style={{ overflow: 'hidden', flexDirection: 'column', position: 'relative' }}
+        >
           {/* Logs Tab View - Lazy Loaded and Shown only when activeTab === 'logs' */}
           <Box
             p="md"
@@ -290,7 +315,10 @@ export default function App() {
                   }}
                 >
                   <Stack gap="md">
-                    <ActivitiesTable activities={encounterData.activities} claimHistory={encounterData.remittanceHistory} />
+                    <ActivitiesTable
+                      activities={encounterData.activities}
+                      claimHistory={encounterData.remittanceHistory}
+                    />
                     <RemarksAndResubmissionsCard
                       remarks={encounterData.claimRemarks}
                       resubmissions={encounterData.resubmissionFiles}

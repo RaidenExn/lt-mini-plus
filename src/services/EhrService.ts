@@ -52,7 +52,7 @@ class EhrService {
       timeout: REQUEST_TIMEOUT,
       headers: {
         'Accept-Encoding': 'gzip, deflate, br',
-        'Accept': 'application/json, text/plain, */*'
+        Accept: 'application/json, text/plain, */*'
       },
       retry: {
         limit: MAX_RETRIES,
@@ -68,10 +68,13 @@ class EhrService {
   async warmupConnection(): Promise<void> {
     try {
       const client = this.getClient()
-      await client.post(EHR_ENDPOINTS.claimRemarks, {
-        json: this.serviceEnvelope({ encounterId: 0 }),
-        timeout: 3000
-      }).json().catch(() => {})
+      await client
+        .post(EHR_ENDPOINTS.claimRemarks, {
+          json: this.serviceEnvelope({ encounterId: 0 }),
+          timeout: 3000
+        })
+        .json()
+        .catch(() => {})
     } catch {
       // Non-blocking silent pre-warm
     }
@@ -470,7 +473,9 @@ class EhrService {
         createdBy: userId,
         siteId
       })
-      return summaryRes?.body?.Data?.[0]?.print_summary || '<div style="padding:16px;">Clinical summary not found.</div>'
+      return (
+        summaryRes?.body?.Data?.[0]?.print_summary || '<div style="padding:16px;">Clinical summary not found.</div>'
+      )
     } catch (err: any) {
       console.error('[EhrService] summaryPreview error:', err)
       return '<div style="padding:16px;">Error loading clinical summary.</div>'
@@ -569,6 +574,18 @@ class EhrService {
     const rawResubReasons = resubmissionReasonsRes?.body?.Data || []
     const rawVisits = visitRes?.body?.Data || []
     const rawAttachments = attachmentsRes?.body?.Data || []
+    const { hostUrl } = this.settings
+    const cleanHost = hostUrl.replace(/\/$/, '')
+    const encounterId = Number(selectedRow.encounterid)
+    const attachments = rawAttachments.map((item: any) => {
+      const attId = Number(item.attachment_id)
+      return {
+        reportedDate: item.reported_date || item.created_on || '-',
+        name: item.file_name || `attachment-${attId}.pdf`,
+        category: item.charge_master_type || 'Lab',
+        downloadUrl: `${cleanHost}/SCMS/web/app.php/lab/0/batch/null/type/4/encounter/${encounterId}/result/0/attachment/${attId}/download`
+      }
+    })
 
     return {
       selected: selectedRow,
@@ -580,13 +597,15 @@ class EhrService {
       resubmissionFiles: rawResubFiles,
       resubmissionReasons: rawResubReasons,
       visits: rawVisits,
-      attachments: rawAttachments
+      attachments
     }
   }
 
   async loadEncounterBundle(selectedRow: any): Promise<any> {
-    const fastBundle = await this.loadFastEncounterBundle(selectedRow)
-    const summaryHtml = await this.loadSummaryPreview(selectedRow)
+    const [fastBundle, summaryHtml] = await Promise.all([
+      this.loadFastEncounterBundle(selectedRow),
+      this.loadSummaryPreview(selectedRow)
+    ])
     fastBundle.summaryHtml = summaryHtml
     return fastBundle
   }
@@ -664,4 +683,3 @@ class EhrService {
 }
 
 export const ehrService = new EhrService()
-

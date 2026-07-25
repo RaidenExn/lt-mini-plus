@@ -257,10 +257,7 @@ class LoggerService {
 
   private isInsideLogViewer(target: Element | null): boolean {
     while (target && target !== document.body) {
-      if (
-        target.getAttribute('data-log-stream') === 'true' ||
-        target.getAttribute('data-log-viewer') === 'true'
-      ) {
+      if (target.getAttribute('data-log-stream') === 'true' || target.getAttribute('data-log-viewer') === 'true') {
         return true
       }
       target = target.parentElement
@@ -471,19 +468,12 @@ class LoggerService {
       const displayUrl = self.formatDisplayUrl(fullUrl)
 
       // Log outgoing request dispatch
-      self.log(
-        'HTTP',
-        `REQ #${seq} → ${method} ${displayUrl}`,
-        `FULL: ${fullUrl}`
-      )
+      self.log('HTTP', `REQ #${seq} → ${method} ${displayUrl}`, `FULL: ${fullUrl}`)
 
       // Log raw JSON payload data sent to EHR servers right below the request
       const rawPayloadJson = self.formatPayloadData(requestBody)
       if (rawPayloadJson) {
-        self.log(
-          'HTTP',
-          ` └ #${seq} RAW DATA: ${rawPayloadJson}`
-        )
+        self.log('HTTP', ` └ #${seq} RAW DATA: ${rawPayloadJson}`)
       }
 
       try {

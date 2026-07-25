@@ -209,7 +209,12 @@ export function VisitsTimeline({ visits, currentEncounter, selectedRow }: Visits
             <Table.Td style={{ whiteSpace: 'nowrap', padding: '3px 8px' }}>
               {hasDiffDate ? (
                 <Tooltip label={`Invoice Date : ${invDate}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-                  <Text size="xs" fz={11} fw={isCurrent || hasDiffDate ? 800 : 400} style={{ textDecoration: 'underline', cursor: 'help' }}>
+                  <Text
+                    size="xs"
+                    fz={11}
+                    fw={isCurrent || hasDiffDate ? 800 : 400}
+                    style={{ textDecoration: 'underline', cursor: 'help' }}
+                  >
                     {encDate}
                   </Text>
                 </Tooltip>
