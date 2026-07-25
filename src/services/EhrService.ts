@@ -50,12 +50,31 @@ class EhrService {
     return ky.create({
       prefix: `${cleanHost}/SCMS/web/app.php`,
       timeout: REQUEST_TIMEOUT,
+      headers: {
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept': 'application/json, text/plain, */*'
+      },
       retry: {
         limit: MAX_RETRIES,
         methods: ['post'],
         statusCodes: [408, 500, 502, 503, 504]
       }
     })
+  }
+
+  /**
+   * Pre-warms HTTPS Keep-Alive connections on initialization to eliminate TLS handshake delay.
+   */
+  async warmupConnection(): Promise<void> {
+    try {
+      const client = this.getClient()
+      await client.post(EHR_ENDPOINTS.claimRemarks, {
+        json: this.serviceEnvelope({ encounterId: 0 }),
+        timeout: 3000
+      }).json().catch(() => {})
+    } catch {
+      // Non-blocking silent pre-warm
+    }
   }
 
   private async ehrFetchWithRetry(endpoint: string, body: any, envelopeBuilder?: (body: any) => any): Promise<any> {

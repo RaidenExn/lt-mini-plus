@@ -100,6 +100,7 @@ export default function App() {
     window.addEventListener('hashchange', handleRouteChange)
 
     const initApp = async () => {
+      ehrService.warmupConnection()
       await loadCachedList()
       const list = useAppStore.getState().cachedList
       if (list.length > 0) {
