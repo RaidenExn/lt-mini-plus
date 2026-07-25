@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack } from '@mantine/core'
+import { Box, Group, Text, Tooltip, Button, ScrollArea, Paper, Stack, Skeleton } from '@mantine/core'
 import { ExternalLink, FileText, Download } from 'lucide-react'
 import { AppCard } from './common/AppCard'
 
@@ -405,9 +405,33 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
 
       {/* Seamless Clean Content Area */}
       <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
-        <ScrollArea h="100%" type="auto">
-          <Stack gap="md" p="md">
-            {/* Seamless Metadata Banner */}
+        {!encounterData?.summaryHtml ? (
+          <ScrollArea h="100%" type="auto">
+            <Stack gap="md" p="md">
+              <Paper p="xs" px="sm" radius="sm" style={{ backgroundColor: 'var(--mantine-color-gray-0, var(--mantine-color-dark-6))' }}>
+                <Group gap="md" align="center" wrap="wrap">
+                  <Skeleton height={18} width={160} radius="xs" />
+                  <Skeleton height={18} width={130} radius="xs" />
+                  <Skeleton height={18} width={110} radius="xs" />
+                  <Skeleton height={18} width={140} radius="xs" />
+                </Group>
+              </Paper>
+
+              <Stack gap="xs" pl="xs" mt="xs">
+                <Skeleton height={14} width="28%" radius="xs" />
+                <Skeleton height={12} width="88%" radius="xs" />
+                <Skeleton height={12} width="72%" radius="xs" />
+                <Skeleton height={14} width="22%" radius="xs" mt="sm" />
+                <Skeleton height={12} width="92%" radius="xs" />
+                <Skeleton height={12} width="84%" radius="xs" />
+                <Skeleton height={12} width="65%" radius="xs" />
+              </Stack>
+            </Stack>
+          </ScrollArea>
+        ) : (
+          <ScrollArea h="100%" type="auto">
+            <Stack gap="md" p="md">
+              {/* Seamless Metadata Banner */}
             {parsed.metadata.length > 0 && (
               <Paper p="xs" px="sm" radius="sm" style={{ backgroundColor: 'var(--mantine-color-gray-0, var(--mantine-color-dark-6))' }}>
                 <Group gap="md" align="flex-start" wrap="wrap">
@@ -468,6 +492,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
             )}
           </Stack>
         </ScrollArea>
+        )}
       </Box>
     </AppCard>
   )

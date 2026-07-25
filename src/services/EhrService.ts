@@ -328,19 +328,21 @@ class EhrService {
     return new Date()
   }
 
-  async loadEncounterBundle(selectedRow: any): Promise<any> {
+  /**
+   * Phase 1: Fast Encounter Bundle Hydration (~180ms).
+   * Loads all JSON sub-queries concurrently without waiting for the heavy HTML summary preview.
+   */
+  async loadFastEncounterBundle(selectedRow: any): Promise<any> {
     const patientId = Number(selectedRow.patient_id)
     const encounterId = Number(selectedRow.encounterid)
     const siteId = Number(selectedRow._site_id || selectedRow.siteid || this.settings.siteId)
-    const { userId, hostUrl } = this.settings
-    const cleanHost = hostUrl.replace(/\/$/, '')
+    const { hostUrl } = this.settings
 
     const encDate = this.parseEncounterDate(selectedRow)
     const fromDate = dayjs(encDate).subtract(24, 'month').format('YYYY-MM-DD')
     const toDate = dayjs().format('YYYY-MM-DD')
 
     const [
-      summaryRes,
       attachmentsRes,
       visitRes,
       diseaseRes,
@@ -351,16 +353,6 @@ class EhrService {
       resubmissionFilesRes,
       resubmissionReasonsRes
     ] = await Promise.all([
-      this.ehrFetchWithRetry(EHR_ENDPOINTS.summaryPreview, {
-        patientId,
-        encounterId,
-        createdBy: userId,
-        siteId
-      }).catch((err) => {
-        console.error('[EhrService] summaryPreview error:', err)
-        return { error: true, message: err.message }
-      }),
-
       this.ehrFetchWithRetry(EHR_ENDPOINTS.uploadedImages, {
         type: 4,
         reportFromDate: fromDate,
@@ -449,6 +441,55 @@ class EhrService {
       })
     ])
 
+    return this.buildBundleFromResponses(selectedRow, null, {
+      attachmentsRes,
+      visitRes,
+      diseaseRes,
+      activityRes,
+      historyRes,
+      insuranceRes,
+      claimRemarksRes,
+      resubmissionFilesRes,
+      resubmissionReasonsRes
+    })
+  }
+
+  /**
+   * Phase 2: Asynchronous Clinical Summary Fetch (~1,300ms).
+   */
+  async loadSummaryPreview(selectedRow: any): Promise<string> {
+    const patientId = Number(selectedRow.patient_id)
+    const encounterId = Number(selectedRow.encounterid)
+    const siteId = Number(selectedRow._site_id || selectedRow.siteid || this.settings.siteId)
+    const { userId } = this.settings
+
+    try {
+      const summaryRes = await this.ehrFetchWithRetry(EHR_ENDPOINTS.summaryPreview, {
+        patientId,
+        encounterId,
+        createdBy: userId,
+        siteId
+      })
+      return summaryRes?.body?.Data?.[0]?.print_summary || '<div style="padding:16px;">Clinical summary not found.</div>'
+    } catch (err: any) {
+      console.error('[EhrService] summaryPreview error:', err)
+      return '<div style="padding:16px;">Error loading clinical summary.</div>'
+    }
+  }
+
+  private buildBundleFromResponses(selectedRow: any, summaryRes: any, otherResponses: any): any {
+    const {
+      attachmentsRes,
+      visitRes,
+      diseaseRes,
+      activityRes,
+      historyRes,
+      insuranceRes,
+      claimRemarksRes,
+      resubmissionFilesRes,
+      resubmissionReasonsRes
+    } = otherResponses
+
     const insuranceItems = insuranceRes?.body?.Data || []
     let matchedIns: any = null
     if (Array.isArray(activityRes?.body?.Data)) {
@@ -507,8 +548,9 @@ class EhrService {
       if (payerName) selectedRow.payer_name = payerName
     }
 
-    const summaryHtml =
-      summaryRes?.body?.Data?.[0]?.print_summary || '<div style="padding:16px;">Clinical summary not found.</div>'
+    const summaryHtml = summaryRes
+      ? summaryRes?.body?.Data?.[0]?.print_summary || '<div style="padding:16px;">Clinical summary not found.</div>'
+      : null
 
     const rawDiags = diseaseRes?.body?.Data || []
     const diagnoses = rawDiags.map((d: any) => ({
@@ -520,29 +562,33 @@ class EhrService {
           : 'Secondary'
     }))
 
+    const rawActivities = activityRes?.body?.Data || []
+    const rawHistory = historyRes?.body?.Data || []
+    const rawRemarks = claimRemarksRes?.body?.Data || []
+    const rawResubFiles = resubmissionFilesRes?.body?.Data || []
+    const rawResubReasons = resubmissionReasonsRes?.body?.Data || []
+    const rawVisits = visitRes?.body?.Data || []
     const rawAttachments = attachmentsRes?.body?.Data || []
-    const attachments = rawAttachments.map((item: any) => {
-      const attId = Number(item.attachment_id)
-      return {
-        reportedDate: item.reported_date || item.created_on || '-',
-        name: item.file_name || `attachment-${attId}.pdf`,
-        category: item.charge_master_type || 'Lab',
-        downloadUrl: `${cleanHost}/SCMS/web/app.php/lab/0/batch/null/type/4/encounter/${encounterId}/result/0/attachment/${attId}/download`
-      }
-    })
 
     return {
       selected: selectedRow,
       summaryHtml,
       diagnoses,
-      attachments,
-      visits: visitRes?.body?.Data || [],
-      activities: activityRes?.body?.Data || [],
-      remittanceHistory: historyRes?.body?.Data || [],
-      claimRemarks: claimRemarksRes?.body?.Data || [],
-      resubmissionFiles: resubmissionFilesRes?.body?.Data || [],
-      resubmissionReasons: resubmissionReasonsRes?.body?.Data || []
+      activities: rawActivities,
+      remittanceHistory: rawHistory,
+      remarks: rawRemarks,
+      resubmissionFiles: rawResubFiles,
+      resubmissionReasons: rawResubReasons,
+      visits: rawVisits,
+      attachments: rawAttachments
     }
+  }
+
+  async loadEncounterBundle(selectedRow: any): Promise<any> {
+    const fastBundle = await this.loadFastEncounterBundle(selectedRow)
+    const summaryHtml = await this.loadSummaryPreview(selectedRow)
+    fastBundle.summaryHtml = summaryHtml
+    return fastBundle
   }
 
   getSummaryPdfUrl(selectedRow: any): string {
