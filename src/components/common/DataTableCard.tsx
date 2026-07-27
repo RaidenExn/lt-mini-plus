@@ -1,26 +1,26 @@
-import React from 'react'
-import { Group, Text, Badge, ScrollArea, Table, Center } from '@mantine/core'
-import { AppCard } from './AppCard'
+import React from "react";
+import { Group, Text, Badge, ScrollArea, Table, Center } from "@mantine/core";
+import { AppCard } from "./AppCard";
 
 interface ColumnDef {
-  label: string
-  width?: string | number
-  align?: 'left' | 'center' | 'right'
+  label: string;
+  width?: string | number;
+  align?: "left" | "center" | "right";
 }
 
 interface DataTableCardProps {
-  title: string
-  count?: number
-  action?: React.ReactNode
-  columns: ColumnDef[]
-  isEmpty: boolean
-  emptyText?: string
-  children: React.ReactNode
-  maxHeight?: string | number
-  fixedLayout?: boolean
-  minWidth?: number | string
-  verticalSpacing?: string | number
-  horizontalSpacing?: string | number
+  title: string;
+  count?: number;
+  action?: React.ReactNode;
+  columns: ColumnDef[];
+  isEmpty: boolean;
+  emptyText?: string;
+  children: React.ReactNode;
+  maxHeight?: string | number;
+  fixedLayout?: boolean;
+  minWidth?: number | string;
+  verticalSpacing?: string | number;
+  horizontalSpacing?: string | number;
 }
 
 export const DataTableCard: React.FC<DataTableCardProps> = ({
@@ -29,27 +29,28 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
   action,
   columns,
   isEmpty,
-  emptyText = 'No data available',
+  emptyText = "No data available",
   children,
   maxHeight,
   fixedLayout = true,
   minWidth,
-  verticalSpacing = 'xs',
-  horizontalSpacing = 'xs'
+  verticalSpacing = "xs",
+  horizontalSpacing = "xs",
 }) => {
-  const calculatedMinWidth =
+  const calculatedMinWidth: number =
     minWidth ??
-    columns.reduce((acc, col) => {
-      if (typeof col.width === 'number') return acc + col.width
-      if (typeof col.width === 'string' && col.width.endsWith('px')) return acc + parseInt(col.width, 10)
-      return acc + 150
-    }, 0)
+    columns.reduce((acc: number, col: ColumnDef) => {
+      if (typeof col.width === "number") return acc + col.width;
+      if (typeof col.width === "string" && col.width.endsWith("px"))
+        return acc + parseInt(col.width, 10);
+      return acc + 150;
+    }, 0);
 
   return (
     <AppCard p="md">
       <Group justify="space-between" mb="xs">
         <Group gap="xs">
-          <Text fw={700} fz="xs" style={{ letterSpacing: '0.5px' }}>
+          <Text fw={700} fz="xs" style={{ letterSpacing: "0.5px" }}>
             {title}
           </Text>
           {count !== undefined && (
@@ -72,7 +73,11 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
           type="auto"
           style={{
             maxHeight:
-              maxHeight !== undefined ? (typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight) : undefined
+              maxHeight !== undefined
+                ? typeof maxHeight === "number"
+                  ? `${maxHeight}px`
+                  : maxHeight
+                : undefined,
           }}
         >
           <Table
@@ -82,22 +87,25 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
             withColumnBorders
             fz="xs"
             style={{
-              tableLayout: fixedLayout ? 'fixed' : 'auto',
-              minWidth: typeof calculatedMinWidth === 'number' ? `${calculatedMinWidth}px` : calculatedMinWidth,
-              width: '100%'
+              tableLayout: fixedLayout ? "fixed" : "auto",
+              minWidth:
+                typeof calculatedMinWidth === "number"
+                  ? `${calculatedMinWidth}px`
+                  : calculatedMinWidth,
+              width: "100%",
             }}
           >
             <Table.Thead>
               <Table.Tr>
-                {columns.map((col, idx) => (
+                {columns.map((col: ColumnDef, idx: number) => (
                   <Table.Th
                     key={idx}
                     style={{
-                      fontSize: 'var(--mantine-font-size-xs)',
+                      fontSize: "var(--mantine-font-size-xs)",
                       fontWeight: 700,
-                      whiteSpace: 'nowrap',
+                      whiteSpace: "nowrap",
                       width: col.width,
-                      textAlign: col.align || 'left'
+                      textAlign: col.align || "left",
                     }}
                   >
                     {col.label}
@@ -110,5 +118,5 @@ export const DataTableCard: React.FC<DataTableCardProps> = ({
         </ScrollArea>
       )}
     </AppCard>
-  )
-}
+  );
+};

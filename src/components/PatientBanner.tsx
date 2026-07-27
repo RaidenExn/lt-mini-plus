@@ -1,62 +1,72 @@
-import React from 'react'
-import { Group, Text, Tooltip, Box } from '@mantine/core'
-import { AppCard } from './common/AppCard'
-import { resolveRealEncounterStartTime } from '../utils/formatters'
+import React from "react";
+import { Group, Text, Tooltip, Box } from "@mantine/core";
+import { AppCard } from "./common/AppCard";
+import { resolveRealEncounterStartTime } from "../utils/formatters";
 
 interface PatientBannerProps {
-  encounterData: any
+  encounterData: any;
 }
 
 function formatTrimmedAge(selected: any): string {
-  if (!selected) return '-'
+  if (!selected) return "-";
 
-  const rawYrs = Number(selected.age_years ?? selected.years ?? 0)
-  if (!isNaN(rawYrs) && rawYrs >= 1) return `${Math.floor(rawYrs)} yr`
+  const rawYrs = Number(selected.age_years ?? selected.years ?? 0);
+  if (!isNaN(rawYrs) && rawYrs >= 1) return `${Math.floor(rawYrs)} yr`;
 
-  const rawMths = Number(selected.age_months ?? selected.months ?? 0)
-  if (!isNaN(rawMths) && rawMths >= 1) return `${Math.floor(rawMths)} m`
+  const rawMths = Number(selected.age_months ?? selected.months ?? 0);
+  if (!isNaN(rawMths) && rawMths >= 1) return `${Math.floor(rawMths)} m`;
 
-  const rawDays = Number(selected.age_days ?? selected.days ?? 0)
-  if (!isNaN(rawDays) && rawDays >= 1) return `${Math.floor(rawDays)} days`
+  const rawDays = Number(selected.age_days ?? selected.days ?? 0);
+  if (!isNaN(rawDays) && rawDays >= 1) return `${Math.floor(rawDays)} days`;
 
-  const raw = String(selected.age || '').trim()
+  const raw = String(selected.age || "").trim();
   if (raw) {
-    const yMatch = raw.match(/(\d+(?:\.\d+)?)\s*(years?|yrs?|y)/i)
-    if (yMatch && Number(yMatch[1]) >= 1) return `${Math.floor(Number(yMatch[1]))} yr`
+    const yMatch = raw.match(/(\d+(?:\.\d+)?)\s*(years?|yrs?|y)/i);
+    if (yMatch && Number(yMatch[1]) >= 1)
+      return `${Math.floor(Number(yMatch[1]))} yr`;
 
-    const mMatch = raw.match(/(\d+(?:\.\d+)?)\s*(months?|mths?|m)/i)
-    if (mMatch && Number(mMatch[1]) >= 1) return `${Math.floor(Number(mMatch[1]))} m`
+    const mMatch = raw.match(/(\d+(?:\.\d+)?)\s*(months?|mths?|m)/i);
+    if (mMatch && Number(mMatch[1]) >= 1)
+      return `${Math.floor(Number(mMatch[1]))} m`;
 
-    const dMatch = raw.match(/(\d+(?:\.\d+)?)\s*(days?|d)/i)
-    if (dMatch && Number(dMatch[1]) >= 1) return `${Math.floor(Number(dMatch[1]))} days`
+    const dMatch = raw.match(/(\d+(?:\.\d+)?)\s*(days?|d)/i);
+    if (dMatch && Number(dMatch[1]) >= 1)
+      return `${Math.floor(Number(dMatch[1]))} days`;
 
-    if (/^\d+(?:\.\d+)?$/.test(raw)) return `${Math.floor(Number(raw))} yr`
-    return raw
+    if (/^\d+(?:\.\d+)?$/.test(raw)) return `${Math.floor(Number(raw))} yr`;
+    return raw;
   }
 
-  return '-'
+  return "-";
 }
 
-export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) => {
+export const PatientBanner: React.FC<PatientBannerProps> = ({
+  encounterData,
+}) => {
   if (!encounterData) {
-    return <Box style={{ flex: 1 }} />
+    return <Box style={{ flex: 1 }} />;
   }
 
-  const selected = encounterData?.selected
+  const selected = encounterData?.selected;
 
   const firstNonEmpty = (list: any[]) => {
     for (const item of list) {
-      if (item !== null && item !== undefined && String(item).trim() !== '' && String(item).trim() !== '-') {
-        return String(item).trim()
+      if (
+        item !== null &&
+        item !== undefined &&
+        String(item).trim() !== "" &&
+        String(item).trim() !== "-"
+      ) {
+        return String(item).trim();
       }
     }
-    return '-'
-  }
+    return "-";
+  };
 
-  const patientName = selected?.patient_name || '-'
-  const gender = selected?.description || selected?.gender || '-'
-  const trimmedAge = formatTrimmedAge(selected)
-  const doctor = selected?.phy_name || selected?.physician_name || '-'
+  const patientName = selected?.patient_name || "-";
+  const gender = selected?.description || selected?.gender || "-";
+  const trimmedAge = formatTrimmedAge(selected);
+  const doctor = selected?.phy_name || selected?.physician_name || "-";
 
   const cardNo = firstNonEmpty([
     selected?.card_no,
@@ -74,8 +84,8 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
     encounterData?.activities?.[0]?.patient_insurance_tpa_policy_id,
     encounterData?.visits?.[0]?.card_no,
     encounterData?.visits?.[0]?.insurance_policy_id,
-    encounterData?.remittanceHistory?.[0]?.card_no
-  ])
+    encounterData?.remittanceHistory?.[0]?.card_no,
+  ]);
 
   const receiver = firstNonEmpty([
     selected?.receiver_name,
@@ -85,8 +95,8 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
     selected?.receiver,
     encounterData?.activities?.[0]?.receiver_name,
     encounterData?.activities?.[0]?.tpa_company_name,
-    encounterData?.visits?.[0]?.receiver_name
-  ])
+    encounterData?.visits?.[0]?.receiver_name,
+  ]);
 
   const payer = firstNonEmpty([
     selected?.payer_name,
@@ -98,8 +108,8 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
     encounterData?.activities?.[0]?.payer_name,
     encounterData?.activities?.[0]?.insurance_company_name,
     encounterData?.visits?.[0]?.payer_name,
-    encounterData?.visits?.[0]?.payer_type
-  ])
+    encounterData?.visits?.[0]?.payer_type,
+  ]);
 
   const network = firstNonEmpty([
     selected?.network_name,
@@ -116,16 +126,42 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
     encounterData?.activities?.[0]?.rate_card_name,
     encounterData?.activities?.[0]?.network,
     encounterData?.visits?.[0]?.network_name,
-    encounterData?.visits?.[0]?.network
-  ])
+    encounterData?.visits?.[0]?.network,
+  ]);
 
-  const realEncounterStartTime = resolveRealEncounterStartTime(selected)
+  const realEncounterStartTime = resolveRealEncounterStartTime(selected);
 
   return (
-    <AppCard px="xs" py={2} style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', justifyContent: 'center' }}>
-      <Group gap={6} align="center" wrap="nowrap" justify="space-between" style={{ width: '100%', overflow: 'hidden' }}>
-        <Tooltip label={`Patient: ${patientName}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-          <Text size="xs" fw={500} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+    <AppCard
+      px="xs"
+      py={2}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        height: 30,
+        display: "flex",
+        justifyContent: "center",
+      }}
+    >
+      <Group
+        gap={6}
+        align="center"
+        wrap="nowrap"
+        justify="space-between"
+        style={{ width: "100%", overflow: "hidden" }}
+      >
+        <Tooltip
+          label={`Patient: ${patientName}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
+          <Text
+            size="xs"
+            fw={500}
+            style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+          >
             {patientName}
           </Text>
         </Tooltip>
@@ -134,7 +170,12 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Text size="xs" fw={400} c="orange" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <Text
+          size="xs"
+          fw={400}
+          c="orange"
+          style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+        >
           {gender}
         </Text>
 
@@ -142,7 +183,11 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Text size="xs" fw={400} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <Text
+          size="xs"
+          fw={400}
+          style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+        >
           {trimmedAge}
         </Text>
 
@@ -150,16 +195,22 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Tooltip label={`Doctor: ${doctor}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+        <Tooltip
+          label={`Doctor: ${doctor}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
           <Text
             size="xs"
             fw={400}
             style={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               flexShrink: 1,
-              minWidth: 0
+              minWidth: 0,
             }}
           >
             {doctor}
@@ -170,8 +221,18 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Tooltip label={`Card Number: ${cardNo}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
-          <Text size="xs" fw={500} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <Tooltip
+          label={`Card Number: ${cardNo}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
+          <Text
+            size="xs"
+            fw={500}
+            style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+          >
             {cardNo}
           </Text>
         </Tooltip>
@@ -180,16 +241,22 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Tooltip label={`Receiver: ${receiver}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+        <Tooltip
+          label={`Receiver: ${receiver}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
           <Text
             size="xs"
             fw={400}
             style={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               flexShrink: 1,
-              minWidth: 0
+              minWidth: 0,
             }}
           >
             {receiver}
@@ -200,16 +267,22 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Tooltip label={`Payer: ${payer}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+        <Tooltip
+          label={`Payer: ${payer}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
           <Text
             size="xs"
             fw={400}
             style={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               flexShrink: 1,
-              minWidth: 0
+              minWidth: 0,
             }}
           >
             {payer}
@@ -220,16 +293,22 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Tooltip label={`Network: ${network}`} openDelay={0} closeDelay={0} withinPortal zIndex={3000}>
+        <Tooltip
+          label={`Network: ${network}`}
+          openDelay={0}
+          closeDelay={0}
+          withinPortal
+          zIndex={3000}
+        >
           <Text
             size="xs"
             fw={400}
             style={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               flexShrink: 1,
-              minWidth: 0
+              minWidth: 0,
             }}
           >
             {network}
@@ -240,10 +319,14 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({ encounterData }) =
           |
         </Text>
 
-        <Text size="xs" fw={700} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+        <Text
+          size="xs"
+          fw={700}
+          style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+        >
           {realEncounterStartTime}
         </Text>
       </Group>
     </AppCard>
-  )
-}
+  );
+};

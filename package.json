@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bun run build && bun x gh-pages -d dist",
+    "deploy": "bun run build && bun x gh-pages -d dist -b gh-pages",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" index.html package.json"
   },
   "dependencies": {

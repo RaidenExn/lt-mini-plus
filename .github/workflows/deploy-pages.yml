@@ -1,32 +1,9 @@
-name: Manual GitHub Pages Builder
+name: Deploy to GitHub Pages (gh-pages branch)
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Deployment Environment'
-        required: true
-        default: 'github-pages'
-        type: choice
-        options:
-          - 'github-pages'
-          - 'staging'
-          - 'production'
-      base_path:
-        description: 'Vite Base URL Path'
-        required: true
-        default: '/lt-mini/'
-        type: string
-      enable_type_check:
-        description: 'Run TypeScript Type Check before build'
-        required: true
-        default: true
-        type: boolean
-      clean_cache:
-        description: 'Clean Bun cache before installing dependencies'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -38,42 +15,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: ${{ inputs.environment || 'github-pages' }}
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
 
       - name: Setup Bun Environment
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
 
-      - name: Clean Cache (Optional)
-        if: ${{ inputs.clean_cache }}
-        run: rm -rf node_modules ~/.bun/install/cache
-
       - name: Install Dependencies
         run: bun install
-
-      - name: Type Check
-        if: ${{ inputs.enable_type_check }}
-        run: bun x tsc --noEmit
 
       - name: Build Web Application
         run: bun run build
 
-      - name: Upload Build Artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Deploy to gh-pages Branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: './dist'
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages

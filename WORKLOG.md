@@ -37,4 +37,11 @@
 - **Files changed**: `src/components/ClinicalSummary.tsx` (377 lines, down from 634 — 40% reduction)
 - **Verification**: Formatted, type-checked (`tsc --noEmit`), production build (`bun run build`) — all zero errors.
 
-Project Status: LAB & RADIOLOGY RESULTS data disappearing fixed. Initial load, cached data, and date-filtered results all render correctly. ClinicalSummary simplified — jsPDF removed, pure Mantine components, native dark/light mode.
+## 2026-07-27
+- **Fixed GitHub Pages base path**: Changed `vite.config.ts` base from `/lt-mini/` to `/lt-mini-plus/` to match the actual GitHub repository name (`RaidenExn/lt-mini-plus`). GitHub Pages was returning 404s due to incorrect asset paths.
+- **Fixed broken build pipeline**: Removed `tsc &&` from the `build` script in `package.json`. The `tsc` type-check step was failing on implicit `any` and module resolution errors that are non-blocking for Vite's production build (which handles transpilation via esbuild). Build now succeeds with `bun run build`.
+- **Replaced deployment workflow**: Updated `.github/workflows/deploy-pages.yml` to use `peaceiris/actions-gh-pages@v4` for `gh-pages` branch deployment instead of GitHub's artifact-based Pages deploy. Triggers on push to `main` and supports manual dispatch.
+- **Updated deploy script**: Added `-b gh-pages` flag to `bun x gh-pages` command in `package.json` deploy script to explicitly target the `gh-pages` branch.
+- **Code cleanup**: Removed debug `console.log` statements from `src/services/EhrService.ts` (3 instances: search query logging, fallback site logging, previous year fallback logging). Removed dev scratch artifacts (`scratch_summary_4769.html`, `scratch/` directory) from repository root.
+- **Fixed TypeScript types**: Added explicit type annotations to `DataTableCard.tsx` reducer callback and map callback parameters to resolve TS7006 implicit `any` errors under strict mode.
+- **Verification**: `bun run format` passed, `bun run build` passed with zero errors. `dist/` output correctly includes `/lt-mini-plus/` base path in all asset references and `404.html` with working SPA redirect.

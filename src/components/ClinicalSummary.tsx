@@ -1,237 +1,289 @@
-import { useState, useMemo } from 'react'
-import { Card, Group, Text, Tooltip, Button, ScrollArea, Stack, Box, Skeleton } from '@mantine/core'
-import { ExternalLink, FileText } from 'lucide-react'
-import { AppCard } from './common/AppCard'
+import { useState, useMemo } from "react";
+import {
+  Card,
+  Group,
+  Text,
+  Tooltip,
+  Button,
+  ScrollArea,
+  Stack,
+  Box,
+  Skeleton,
+} from "@mantine/core";
+import { ExternalLink, FileText } from "lucide-react";
+import { AppCard } from "./common/AppCard";
 
 interface SummaryMetadataItem {
-  label: string
-  value: string
+  label: string;
+  value: string;
 }
 interface SummaryFieldItem {
-  label?: string
-  content: string
+  label?: string;
+  content: string;
 }
 interface SummaryCategory {
-  title: string
-  fields: SummaryFieldItem[]
+  title: string;
+  fields: SummaryFieldItem[];
 }
 interface ParsedClinicalSummary {
-  metadata: SummaryMetadataItem[]
-  categories: SummaryCategory[]
-  rawFallbackHtml?: string
-  doctorSignature?: string
+  metadata: SummaryMetadataItem[];
+  categories: SummaryCategory[];
+  rawFallbackHtml?: string;
+  doctorSignature?: string;
 }
 
-const CATEGORY_NAMES_REGEX = /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i
-const SIGNATURE_REGEX = /(Doctor\s*Signature|Authorized\s*Signature|Treating\s*Physician|Signature\s*:)/i
-const RAW_SIGNATURE_LINE_REGEX = /^(Dr\.?\s+[A-Za-z\s.]+|Consultant|Specialist|Physician|Surgeon|Signature\s*:)/i
+const CATEGORY_NAMES_REGEX =
+  /^(Subjective|Objective|Assessment|Plan|Examination|Diagnosis|Orders|History)\s*Notes?/i;
+const SIGNATURE_REGEX =
+  /(Doctor\s*Signature|Authorized\s*Signature|Treating\s*Physician|Signature\s*:)/i;
+const RAW_SIGNATURE_LINE_REGEX =
+  /^(Dr\.?\s+[A-Za-z\s.]+|Consultant|Specialist|Physician|Surgeon|Signature\s*:)/i;
 
 function parseEmrSummaryHtml(htmlString: string): ParsedClinicalSummary {
-  if (!htmlString) return { metadata: [], categories: [] }
+  if (!htmlString) return { metadata: [], categories: [] };
   try {
-    const doc = new DOMParser().parseFromString(htmlString, 'text/html')
-    const metadata: SummaryMetadataItem[] = []
-    const tables = Array.from(doc.querySelectorAll('table'))
+    const doc = new DOMParser().parseFromString(htmlString, "text/html");
+    const metadata: SummaryMetadataItem[] = [];
+    const tables = Array.from(doc.querySelectorAll("table"));
 
     for (const tbl of tables) {
-      if (tbl.textContent?.includes('Patient Name') || tbl.textContent?.includes('MPI')) {
-        const tds = Array.from(tbl.querySelectorAll('td'))
+      if (
+        tbl.textContent?.includes("Patient Name") ||
+        tbl.textContent?.includes("MPI")
+      ) {
+        const tds = Array.from(tbl.querySelectorAll("td"));
         for (let i = 0; i < tds.length; i++) {
-          const bTag = tds[i].querySelector('b, strong')?.textContent?.trim()
+          const bTag = tds[i].querySelector("b, strong")?.textContent?.trim();
           if (bTag && i + 1 < tds.length) {
-            const cleanLabel = bTag.replace(/:$/, '').trim()
-            let val = tds[i + 1].textContent?.trim() || ''
-            if (val.startsWith(':')) val = val.substring(1).trim()
-            if (!cleanLabel.toUpperCase().includes('PRINTED')) {
-              metadata.push({ label: cleanLabel, value: val.replace(/^&nbsp;/g, '').trim() })
+            const cleanLabel = bTag.replace(/:$/, "").trim();
+            let val = tds[i + 1].textContent?.trim() || "";
+            if (val.startsWith(":")) val = val.substring(1).trim();
+            if (!cleanLabel.toUpperCase().includes("PRINTED")) {
+              metadata.push({
+                label: cleanLabel,
+                value: val.replace(/^&nbsp;/g, "").trim(),
+              });
             }
-            i++
+            i++;
           }
         }
-        break
+        break;
       }
     }
 
-    let doctorSignature = ''
+    let doctorSignature = "";
     for (let i = tables.length - 1; i >= 0; i--) {
-      const tbl = tables[i]
-      const tText = tbl.textContent?.trim() || ''
+      const tbl = tables[i];
+      const tText = tbl.textContent?.trim() || "";
       if (
-        tText.includes('Signature') ||
-        tText.includes('Dr.') ||
-        tText.includes('Doctor') ||
-        tText.includes('Consultant') ||
-        tbl.getAttribute('align') === 'right'
+        tText.includes("Signature") ||
+        tText.includes("Dr.") ||
+        tText.includes("Doctor") ||
+        tText.includes("Consultant") ||
+        tbl.getAttribute("align") === "right"
       ) {
         const htmlInner = tbl.innerHTML
-          .replace(/<br\s*\/?>/gi, '\n')
-          .replace(/<\/p>/gi, '\n')
-          .replace(/<\/tr>/gi, '\n')
-          .replace(/<\/td>/gi, '\n')
-        const plainText = new DOMParser().parseFromString(htmlInner, 'text/html').body.textContent || ''
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<\/p>/gi, "\n")
+          .replace(/<\/tr>/gi, "\n")
+          .replace(/<\/td>/gi, "\n");
+        const plainText =
+          new DOMParser().parseFromString(htmlInner, "text/html").body
+            .textContent || "";
         doctorSignature = plainText
-          .split('\n')
+          .split("\n")
           .map((s) => s.trim())
           .filter(Boolean)
-          .join('\n')
-        break
+          .join("\n");
+        break;
       }
     }
 
-    const categories: SummaryCategory[] = []
+    const categories: SummaryCategory[] = [];
     const catTables = tables.filter(
       (t) =>
-        t.getAttribute('bgcolor') || t.getAttribute('style')?.includes('background') || t.textContent?.includes('Notes')
-    )
+        t.getAttribute("bgcolor") ||
+        t.getAttribute("style")?.includes("background") ||
+        t.textContent?.includes("Notes"),
+    );
 
     if (catTables.length > 0) {
-      const bodyHtml = doc.body.innerHTML
-      const catMatches: Array<{ title: string; index: number }> = []
-      const catRegex = /<table[^>]*bgcolor=["']?[^"'>]+["']?[^>]*>[\s\S]*?<b>\s*([^<]+)\s*<\/b>[\s\S]*?<\/table>/gi
-      let match: RegExpExecArray | null
+      const bodyHtml = doc.body.innerHTML;
+      const catMatches: Array<{ title: string; index: number }> = [];
+      const catRegex =
+        /<table[^>]*bgcolor=["']?[^"'>]+["']?[^>]*>[\s\S]*?<b>\s*([^<]+)\s*<\/b>[\s\S]*?<\/table>/gi;
+      let match: RegExpExecArray | null;
 
       while ((match = catRegex.exec(bodyHtml)) !== null) {
-        catMatches.push({ title: match[1].replace(/&nbsp;/g, ' ').trim(), index: match.index + match[0].length })
+        catMatches.push({
+          title: match[1].replace(/&nbsp;/g, " ").trim(),
+          index: match.index + match[0].length,
+        });
       }
 
       for (let idx = 0; idx < catMatches.length; idx++) {
-        const current = catMatches[idx]
-        const nextIndex = idx + 1 < catMatches.length ? catMatches[idx + 1].index : bodyHtml.length
-        const blockHtml = bodyHtml.substring(current.index, nextIndex)
+        const current = catMatches[idx];
+        const nextIndex =
+          idx + 1 < catMatches.length
+            ? catMatches[idx + 1].index
+            : bodyHtml.length;
+        const blockHtml = bodyHtml.substring(current.index, nextIndex);
 
-        const fields: SummaryFieldItem[] = []
-        const fieldParts = blockHtml.split(/<b>\s*([^:<]+?)\s*:\s*<\/b>/gi)
+        const fields: SummaryFieldItem[] = [];
+        const fieldParts = blockHtml.split(/<b>\s*([^:<]+?)\s*:\s*<\/b>/gi);
 
         if (fieldParts.length > 1) {
           for (let fIdx = 1; fIdx < fieldParts.length; fIdx += 2) {
-            const fieldLabel = fieldParts[fIdx].trim()
-            let rawContent = (fieldParts[fIdx + 1] || '')
-              .replace(/<div style=["']?line-height:[^"'>]+["']?>/gi, '')
-              .replace(/<\/div>/gi, '')
-              .replace(/<br\s*\/?>/gi, '\n')
+            const fieldLabel = fieldParts[fIdx].trim();
+            let rawContent = (fieldParts[fIdx + 1] || "")
+              .replace(/<div style=["']?line-height:[^"'>]+["']?>/gi, "")
+              .replace(/<\/div>/gi, "")
+              .replace(/<br\s*\/?>/gi, "\n")
               .replace(
                 /<table[\s\S]*?<\/table>/gi,
-                (tbl) => new DOMParser().parseFromString(tbl, 'text/html').body.textContent || ''
-              )
+                (tbl) =>
+                  new DOMParser().parseFromString(tbl, "text/html").body
+                    .textContent || "",
+              );
 
             let cleanContent =
               new DOMParser()
-                .parseFromString(rawContent, 'text/html')
-                .body.textContent?.replace(/\n\s*\n/g, '\n')
-                .trim() || ''
+                .parseFromString(rawContent, "text/html")
+                .body.textContent?.replace(/\n\s*\n/g, "\n")
+                .trim() || "";
             cleanContent = cleanContent
-              .split('\n')
+              .split("\n")
               .filter((l) => {
-                const line = l.trim()
-                if (!line) return false
-                if (CATEGORY_NAMES_REGEX.test(line)) return false
-                if (SIGNATURE_REGEX.test(line)) return false
-                if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false
-                return true
+                const line = l.trim();
+                if (!line) return false;
+                if (CATEGORY_NAMES_REGEX.test(line)) return false;
+                if (SIGNATURE_REGEX.test(line)) return false;
+                if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false;
+                return true;
               })
-              .join('\n')
-              .trim()
-            if (cleanContent) fields.push({ label: fieldLabel, content: cleanContent })
+              .join("\n")
+              .trim();
+            if (cleanContent)
+              fields.push({ label: fieldLabel, content: cleanContent });
           }
         } else {
           let cleanContent =
             new DOMParser()
-              .parseFromString(blockHtml, 'text/html')
-              .body.textContent?.replace(/\n\s*\n/g, '\n')
-              .trim() || ''
+              .parseFromString(blockHtml, "text/html")
+              .body.textContent?.replace(/\n\s*\n/g, "\n")
+              .trim() || "";
           cleanContent = cleanContent
-            .split('\n')
+            .split("\n")
             .filter((l) => {
-              const line = l.trim()
-              if (!line) return false
-              if (CATEGORY_NAMES_REGEX.test(line)) return false
-              if (SIGNATURE_REGEX.test(line)) return false
-              if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false
-              return true
+              const line = l.trim();
+              if (!line) return false;
+              if (CATEGORY_NAMES_REGEX.test(line)) return false;
+              if (SIGNATURE_REGEX.test(line)) return false;
+              if (RAW_SIGNATURE_LINE_REGEX.test(line)) return false;
+              return true;
             })
-            .join('\n')
-            .trim()
-          if (cleanContent) fields.push({ content: cleanContent })
+            .join("\n")
+            .trim();
+          if (cleanContent) fields.push({ content: cleanContent });
         }
 
-        if (fields.length > 0) categories.push({ title: current.title, fields })
+        if (fields.length > 0)
+          categories.push({ title: current.title, fields });
       }
     }
 
-    return { metadata, categories, doctorSignature, rawFallbackHtml: categories.length === 0 ? htmlString : undefined }
+    return {
+      metadata,
+      categories,
+      doctorSignature,
+      rawFallbackHtml: categories.length === 0 ? htmlString : undefined,
+    };
   } catch (err) {
-    return { metadata: [], categories: [], rawFallbackHtml: htmlString }
+    return { metadata: [], categories: [], rawFallbackHtml: htmlString };
   }
 }
 
 function parseSignatureDetails(rawSig?: string, fallbackDoctor?: string) {
   if (rawSig) {
     const lines = rawSig
-      .split('\n')
+      .split("\n")
       .map((l) => l.trim())
-      .filter(Boolean)
+      .filter(Boolean);
     if (lines.length >= 2) {
-      return { name: lines[0], role: lines.slice(1).join(' ') }
+      return { name: lines[0], role: lines.slice(1).join(" ") };
     }
 
-    const text = lines[0] || ''
+    const text = lines[0] || "";
     const roleRegex =
-      /(Consultant|Specialist|Physician|Surgeon|Officer|Doctor|HOD|Registrar|Practitioner|Dentist|Pediatrician|Cardiologist|Gynecologist|Orthopedic|Neurologist|Dermatologist|Psychiatrist|Anesthetist|Radiologist|Pathologist|Ophthalmologist|ENT|Urologist|Oncologist|Nephrologist|Gastroenterologist)/i
-    const roleMatch = text.match(roleRegex)
+      /(Consultant|Specialist|Physician|Surgeon|Officer|Doctor|HOD|Registrar|Practitioner|Dentist|Pediatrician|Cardiologist|Gynecologist|Orthopedic|Neurologist|Dermatologist|Psychiatrist|Anesthetist|Radiologist|Pathologist|Ophthalmologist|ENT|Urologist|Oncologist|Nephrologist|Gastroenterologist)/i;
+    const roleMatch = text.match(roleRegex);
     if (roleMatch) {
-      const roleIndex = text.indexOf(roleMatch[0])
-      const name = text.substring(0, roleIndex).trim()
-      const role = text.substring(roleIndex).trim()
-      if (name) return { name, role }
+      const roleIndex = text.indexOf(roleMatch[0]);
+      const name = text.substring(0, roleIndex).trim();
+      const role = text.substring(roleIndex).trim();
+      if (name) return { name, role };
     }
 
     if (fallbackDoctor && text.includes(fallbackDoctor)) {
-      const name = fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`
-      const role = text.replace(fallbackDoctor, '').trim()
-      return { name, role }
+      const name = fallbackDoctor.startsWith("Dr")
+        ? fallbackDoctor
+        : `Dr. ${fallbackDoctor}`;
+      const role = text.replace(fallbackDoctor, "").trim();
+      return { name, role };
     }
 
-    return { name: text, role: '' }
+    return { name: text, role: "" };
   }
 
   if (fallbackDoctor) {
     return {
-      name: fallbackDoctor.startsWith('Dr') ? fallbackDoctor : `Dr. ${fallbackDoctor}`,
-      role: 'Consultant'
-    }
+      name: fallbackDoctor.startsWith("Dr")
+        ? fallbackDoctor
+        : `Dr. ${fallbackDoctor}`,
+      role: "Consultant",
+    };
   }
 
-  return null
+  return null;
 }
 
 interface ClinicalSummaryProps {
-  encounterData: { summaryHtml: string; selected: any } | null
-  getSummaryPdfUrl: (selected: any) => string
-  openPdfInNewTab: (url: string) => void
+  encounterData: { summaryHtml: string; selected: any } | null;
+  getSummaryPdfUrl: (selected: any) => string;
+  openPdfInNewTab: (url: string) => void;
 }
 
-export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewTab }: ClinicalSummaryProps) {
-  const [loadingPdf, setLoadingPdf] = useState(false)
-  const parsed = useMemo(() => parseEmrSummaryHtml(encounterData?.summaryHtml || ''), [encounterData?.summaryHtml])
+export function ClinicalSummary({
+  encounterData,
+  getSummaryPdfUrl,
+  openPdfInNewTab,
+}: ClinicalSummaryProps) {
+  const [loadingPdf, setLoadingPdf] = useState(false);
+  const parsed = useMemo(
+    () => parseEmrSummaryHtml(encounterData?.summaryHtml || ""),
+    [encounterData?.summaryHtml],
+  );
 
-  if (!encounterData) return null
+  if (!encounterData) return null;
 
-  const doctorName = parsed.metadata.find((m) => m.label.toUpperCase().includes('DOCTOR'))?.value || ''
-  const sigDetails = parseSignatureDetails(parsed.doctorSignature, doctorName)
+  const doctorName =
+    parsed.metadata.find((m) => m.label.toUpperCase().includes("DOCTOR"))
+      ?.value || "";
+  const sigDetails = parseSignatureDetails(parsed.doctorSignature, doctorName);
 
   const handleOpenPdf = async () => {
-    if (!encounterData?.selected) return
-    setLoadingPdf(true)
+    if (!encounterData?.selected) return;
+    setLoadingPdf(true);
     try {
-      const url = getSummaryPdfUrl(encounterData.selected)
-      if (url) openPdfInNewTab(url)
+      const url = getSummaryPdfUrl(encounterData.selected);
+      if (url) openPdfInNewTab(url);
     } finally {
-      setLoadingPdf(false)
+      setLoadingPdf(false);
     }
-  }
+  };
 
   return (
-    <AppCard style={{ overflow: 'hidden' }}>
+    <AppCard style={{ overflow: "hidden" }}>
       <Card.Section withBorder inheritPadding py="xs">
         <Group justify="space-between">
           <Group gap="xs">
@@ -264,7 +316,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         </Group>
       </Card.Section>
 
-      <Box flex={1} style={{ overflow: 'hidden', minHeight: 0 }}>
+      <Box flex={1} style={{ overflow: "hidden", minHeight: 0 }}>
         {!encounterData?.summaryHtml ? (
           <ScrollArea h="100%" type="auto">
             <Stack gap="md" p="md">
@@ -292,25 +344,36 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                 <Group gap="md" align="flex-start" wrap="wrap">
                   {parsed.metadata.map((item, idx) => {
                     const isNameOrDoctor =
-                      item.label.toUpperCase().includes('NAME') ||
-                      item.label.toUpperCase().includes('DOCTOR') ||
-                      item.label.toUpperCase().includes('DEPT')
+                      item.label.toUpperCase().includes("NAME") ||
+                      item.label.toUpperCase().includes("DOCTOR") ||
+                      item.label.toUpperCase().includes("DEPT");
                     return (
                       <Box
                         key={idx}
                         style={{
-                          flex: isNameOrDoctor ? '1 1 240px' : '0 1 120px',
-                          minWidth: isNameOrDoctor ? '220px' : '110px'
+                          flex: isNameOrDoctor ? "1 1 240px" : "0 1 120px",
+                          minWidth: isNameOrDoctor ? "220px" : "110px",
                         }}
                       >
-                        <Text size="8px" c="dimmed" fw={700} tt="uppercase" lts="0.04em">
+                        <Text
+                          size="8px"
+                          c="dimmed"
+                          fw={700}
+                          tt="uppercase"
+                          lts="0.04em"
+                        >
                           {item.label}
                         </Text>
-                        <Text fz="xs" fw={700} lh={1.3} style={{ wordBreak: 'break-word' }}>
-                          {item.value || '-'}
+                        <Text
+                          fz="xs"
+                          fw={700}
+                          lh={1.3}
+                          style={{ wordBreak: "break-word" }}
+                        >
+                          {item.value || "-"}
                         </Text>
                       </Box>
-                    )
+                    );
                   })}
                 </Group>
               )}
@@ -319,8 +382,21 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                 parsed.categories.map((cat, catIdx) => (
                   <Box key={catIdx}>
                     <Group gap="xs" align="center" mb={6}>
-                      <Box style={{ width: '3px', height: '14px', backgroundColor: '#f59f00', borderRadius: '2px' }} />
-                      <Text fz="xs" fw={800} tt="uppercase" c="orange" lts="0.04em">
+                      <Box
+                        style={{
+                          width: "3px",
+                          height: "14px",
+                          backgroundColor: "#f59f00",
+                          borderRadius: "2px",
+                        }}
+                      />
+                      <Text
+                        fz="xs"
+                        fw={800}
+                        tt="uppercase"
+                        c="orange"
+                        lts="0.04em"
+                      >
                         {cat.title}
                       </Text>
                     </Group>
@@ -328,11 +404,24 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                       {cat.fields.map((field, fieldIdx) => (
                         <Box key={fieldIdx}>
                           {field.label && (
-                            <Text fz={10} fw={700} c="dimmed" tt="uppercase" mb={1}>
+                            <Text
+                              fz={10}
+                              fw={700}
+                              c="dimmed"
+                              tt="uppercase"
+                              mb={1}
+                            >
                               {field.label}
                             </Text>
                           )}
-                          <Text fz="xs" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45, wordBreak: 'break-word' }}>
+                          <Text
+                            fz="xs"
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              lineHeight: 1.45,
+                              wordBreak: "break-word",
+                            }}
+                          >
                             {field.content}
                           </Text>
                         </Box>
@@ -342,7 +431,7 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                 ))
               ) : parsed.rawFallbackHtml ? (
                 <Box
-                  style={{ lineHeight: 1.45, fontSize: '12px' }}
+                  style={{ lineHeight: 1.45, fontSize: "12px" }}
                   dangerouslySetInnerHTML={{ __html: parsed.rawFallbackHtml }}
                 />
               ) : (
@@ -356,13 +445,27 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
                   <Stack
                     gap={2}
                     align="flex-end"
-                    style={{ borderTop: '1px solid var(--mantine-color-border)', paddingTop: '6px', minWidth: '180px' }}
+                    style={{
+                      borderTop: "1px solid var(--mantine-color-border)",
+                      paddingTop: "6px",
+                      minWidth: "180px",
+                    }}
                   >
-                    <Text fz="xs" fw={800} ta="right" style={{ wordBreak: 'break-word' }}>
+                    <Text
+                      fz="xs"
+                      fw={800}
+                      ta="right"
+                      style={{ wordBreak: "break-word" }}
+                    >
                       {sigDetails.name}
                     </Text>
                     {sigDetails.role && (
-                      <Text fz="xs" c="dimmed" ta="right" style={{ wordBreak: 'break-word' }}>
+                      <Text
+                        fz="xs"
+                        c="dimmed"
+                        ta="right"
+                        style={{ wordBreak: "break-word" }}
+                      >
                         {sigDetails.role}
                       </Text>
                     )}
@@ -374,5 +477,5 @@ export function ClinicalSummary({ encounterData, getSummaryPdfUrl, openPdfInNewT
         )}
       </Box>
     </AppCard>
-  )
+  );
 }
