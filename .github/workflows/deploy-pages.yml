@@ -1,4 +1,4 @@
-name: Manual GitHub Pages Builder
+name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -12,11 +12,6 @@ on:
           - 'github-pages'
           - 'staging'
           - 'production'
-      base_path:
-        description: 'Vite Base URL Path'
-        required: true
-        default: '/lt-mini/'
-        type: string
       enable_type_check:
         description: 'Run TypeScript Type Check before build'
         required: true
