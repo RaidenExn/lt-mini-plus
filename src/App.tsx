@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import {
   AppShell,
   AppShellHeader,
@@ -9,69 +9,77 @@ import {
   Stack,
   Center,
   Flex,
-  Group
-} from '@mantine/core'
-import { showToast } from './utils/toast'
-import { formatBytes } from './utils/formatters'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Database } from 'lucide-react'
+  Group,
+} from "@mantine/core";
+import { showToast } from "./utils/toast";
+import { formatBytes } from "./utils/formatters";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Database } from "lucide-react";
 
-import { dbService } from './services/BrowserDbService'
-import { ehrService } from './services/EhrService'
-import { ClinicalSummary } from './components/ClinicalSummary'
-import { SettingsModal } from './components/SettingsModal'
-import { ActiveDiagnoses } from './components/ActiveDiagnoses'
-import { LabResults } from './components/LabResults'
-import { VisitsTimeline } from './components/VisitsTimeline'
-import { NavigationTabs } from './components/NavigationTabs'
-import { ActivitiesTable } from './components/ActivitiesTable'
-import { ClaimHistoryTable } from './components/ClaimHistoryTable'
-import { RemarksAndResubmissionsCard } from './components/RemarksAndResubmissionsCard'
-import { PatientBanner } from './components/PatientBanner'
-import { HeaderSearchBar } from './components/HeaderSearchBar'
-import { loggerService } from './services/LoggerService'
-import { useAppStore, getTabFromUrl } from './store/useAppStore'
-import { useThemeStore } from './theme'
+import { dbService } from "./services/BrowserDbService";
+import { ehrService } from "./services/EhrService";
+import { ClinicalSummary } from "./components/ClinicalSummary";
+import { SettingsModal } from "./components/SettingsModal";
+import { ActiveDiagnoses } from "./components/ActiveDiagnoses";
+import { LabResults } from "./components/LabResults";
+import { VisitsTimeline } from "./components/VisitsTimeline";
+import { NavigationTabs } from "./components/NavigationTabs";
+import { ActivitiesTable } from "./components/ActivitiesTable";
+import { ClaimHistoryTable } from "./components/ClaimHistoryTable";
+import { RemarksAndResubmissionsCard } from "./components/RemarksAndResubmissionsCard";
+import { PatientBanner } from "./components/PatientBanner";
+import { HeaderSearchBar } from "./components/HeaderSearchBar";
+import { loggerService } from "./services/LoggerService";
+import { useAppStore, getTabFromUrl } from "./store/useAppStore";
+import { useThemeStore } from "./theme";
 
-const LogsView = lazy(() => import('./components/LogsView').then((m) => ({ default: m.LogsView })))
+const LogsView = lazy(() =>
+  import("./components/LogsView").then((m) => ({ default: m.LogsView })),
+);
 
 const fetchEncounter = async (query: string) => {
-  const normalizedQuery = query.trim().toUpperCase()
-  if (!normalizedQuery) return null
+  const normalizedQuery = query.trim().toUpperCase();
+  if (!normalizedQuery) return null;
 
-  const startTime = performance.now()
+  const startTime = performance.now();
 
-  const cached = await dbService.getEncounter(normalizedQuery)
+  const cached = await dbService.getEncounter(normalizedQuery);
   if (cached) {
-    const durationMs = Math.round(performance.now() - startTime)
+    const durationMs = Math.round(performance.now() - startTime);
     return {
       bundle: cached.data,
       isCached: true,
       sizeBytes: cached.sizeBytes,
-      durationMs
-    }
+      durationMs,
+    };
   }
 
-  const searchResult = await ehrService.searchEncounter(normalizedQuery)
-  const resolvedRow = searchResult.selected
-  const bundle = await ehrService.loadEncounterBundle(resolvedRow)
+  const searchResult = await ehrService.searchEncounter(normalizedQuery);
+  const resolvedRow = searchResult.selected;
+  const bundle = await ehrService.loadEncounterBundle(resolvedRow);
 
-  const patientName = resolvedRow.patient_name || 'Anonymous'
-  const canonicalId = String(resolvedRow.display_encounter_configno || normalizedQuery).toUpperCase()
+  const patientName = resolvedRow.patient_name || "Anonymous";
+  const canonicalId = String(
+    resolvedRow.display_encounter_configno || normalizedQuery,
+  ).toUpperCase();
 
-  const sizeBytes = await dbService.storeEncounter(canonicalId, patientName, bundle)
-  const durationMs = Math.round(performance.now() - startTime)
+  const sizeBytes = await dbService.storeEncounter(
+    canonicalId,
+    patientName,
+    bundle,
+  );
+  const durationMs = Math.round(performance.now() - startTime);
 
   return {
     bundle,
     isCached: false,
     sizeBytes,
-    durationMs
-  }
-}
+    durationMs,
+  };
+};
 
 export default function App() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   const {
     searchQuery,
@@ -82,144 +90,119 @@ export default function App() {
     cachedList,
     loadCachedList,
     activeTab,
-    setActiveTab
-  } = useAppStore()
-  const primaryColor = useThemeStore((state) => state.primaryColor)
+    setActiveTab,
+    setIsLoading,
+    setIsFetching,
+    triggerSearch: storeTriggerSearch,
+    handleForceRefresh: storeHandleForceRefresh,
+    handlePasteAndLoad: storeHandlePasteAndLoad,
+  } = useAppStore();
+  const primaryColor = useThemeStore((state) => state.primaryColor);
 
-  const [activeEncounterNo, setActiveEncounterNo] = useState('')
-  const lastNotifiedEncounter = useRef<string | null>(null)
+  const [activeEncounterNo, setActiveEncounterNo] = useState("");
+  const lastNotifiedEncounter = useRef<string | null>(null);
 
   const { data, isLoading, error, isFetching } = useQuery({
-    queryKey: ['encounter', activeEncounterNo],
+    queryKey: ["encounter", activeEncounterNo],
     queryFn: () => fetchEncounter(activeEncounterNo),
     enabled: !!activeEncounterNo,
-    staleTime: Infinity
-  })
+    staleTime: Infinity,
+  });
 
-  const encounterData = data?.bundle || null
+  const encounterData = data?.bundle || null;
 
   useEffect(() => {
-    loggerService.init()
-    document.title = `lt-mini v${__APP_VERSION__}`
+    loggerService.init();
+    document.title = `lt-mini-plus v${__APP_VERSION__}`;
 
     const handleRouteChange = () => {
-      const tab = getTabFromUrl()
-      setActiveTab(tab, true)
-    }
+      const tab = getTabFromUrl();
+      setActiveTab(tab, true);
+    };
 
-    window.addEventListener('popstate', handleRouteChange)
-    window.addEventListener('hashchange', handleRouteChange)
+    window.addEventListener("popstate", handleRouteChange);
+    window.addEventListener("hashchange", handleRouteChange);
 
     const initApp = async () => {
-      ehrService.warmupConnection()
-      await loadCachedList()
-      const list = useAppStore.getState().cachedList
+      ehrService.warmupConnection();
+      await loadCachedList();
+      const list = useAppStore.getState().cachedList;
       if (list.length > 0) {
-        const sorted = [...list].sort((a, b) => new Date(b.cachedAt).getTime() - new Date(a.cachedAt).getTime())
-        const latest = sorted[0]
-        setSearchQuery(latest.encounterNo)
-        setActiveEncounterNo(latest.encounterNo)
+        const sorted = [...list].sort(
+          (a, b) =>
+            new Date(b.cachedAt).getTime() - new Date(a.cachedAt).getTime(),
+        );
+        const latest = sorted[0];
+        setSearchQuery(latest.encounterNo);
+        setActiveEncounterNo(latest.encounterNo);
       }
-    }
-    initApp()
+    };
+    initApp();
 
     return () => {
-      window.removeEventListener('popstate', handleRouteChange)
-      window.removeEventListener('hashchange', handleRouteChange)
-    }
-  }, [loadCachedList, setSearchQuery, setActiveTab])
+      window.removeEventListener("popstate", handleRouteChange);
+      window.removeEventListener("hashchange", handleRouteChange);
+    };
+  }, [loadCachedList, setSearchQuery, setActiveTab]);
 
   useEffect(() => {
-    if (!data) return
+    if (!data) return;
 
-    const encId = activeEncounterNo
-    if (!encId || lastNotifiedEncounter.current === encId) return
-    lastNotifiedEncounter.current = encId
+    const encId = activeEncounterNo;
+    if (!encId || lastNotifiedEncounter.current === encId) return;
+    lastNotifiedEncounter.current = encId;
 
-    loadCachedList()
+    loadCachedList();
 
-    const formattedTime = data.durationMs >= 1000 ? `${(data.durationMs / 1000).toFixed(2)}s` : `${data.durationMs}ms`
+    const formattedTime =
+      data.durationMs >= 1000
+        ? `${(data.durationMs / 1000).toFixed(2)}s`
+        : `${data.durationMs}ms`;
 
     if (data.isCached) {
       showToast({
         id: `encounter-loaded-${encId}`,
-        title: 'Loaded From Local DB',
+        title: "Loaded From Local DB",
         message: `Loaded record for ${encId} in ${formattedTime} (${formatBytes(data.sizeBytes)}).`,
-        tone: 'ok'
-      })
+        tone: "ok",
+      });
     } else {
       showToast({
         id: `encounter-fetched-${encId}`,
-        title: 'Loaded From EMR Server',
+        title: "Loaded From EMR Server",
         message: `Fetched record for ${encId} from remote EHR server in ${formattedTime}.`,
-        tone: 'ok'
-      })
+        tone: "ok",
+      });
     }
-  }, [data, activeEncounterNo, loadCachedList])
+  }, [data, activeEncounterNo, loadCachedList]);
 
   useEffect(() => {
     if (error) {
-      const errMsg = (error as Error)?.message || 'Failed to fetch encounter'
+      const errMsg = (error as Error)?.message || "Failed to fetch encounter";
       showToast({
-        title: 'Failed to Load Encounter',
+        title: "Failed to Load Encounter",
         message: errMsg,
-        tone: 'error'
-      })
+        tone: "error",
+      });
     }
-  }, [error])
-
-  const triggerSearch = (overrideQuery?: string) => {
-    const query = (overrideQuery || searchQuery).trim()
-    if (!query) return
-    setActiveEncounterNo(query)
-  }
-
-  const handleForceRefresh = async () => {
-    const query = searchQuery.trim()
-    if (!query) return
-
-    await dbService.removeEncounter(query)
-    await loadCachedList()
-
-    lastNotifiedEncounter.current = null
-
-    queryClient.invalidateQueries({ queryKey: ['encounter', query] })
-    setActiveEncounterNo(query)
-  }
-
-  const handlePasteAndLoad = async () => {
-    try {
-      const text = await navigator.clipboard.readText()
-      const cleanText = text.trim()
-      if (cleanText) {
-        setSearchQuery(cleanText)
-        triggerSearch(cleanText)
-      } else {
-        showToast({
-          title: 'Clipboard Empty',
-          message: 'No readable text in clipboard.',
-          tone: 'warning'
-        })
-      }
-    } catch {
-      showToast({
-        title: 'Clipboard Access Denied',
-        message: 'Could not read clipboard. Please check browser permissions.',
-        tone: 'error'
-      })
-    }
-  }
+  }, [error]);
 
   const openPdfInNewTab = (url: string) => {
-    if (!url) return
-    window.open(url, '_blank')
-  }
+    if (!url) return;
+    window.open(url, "_blank");
+  };
 
   return (
     <>
-      <AppShell header={{ height: 80 }} styles={{ main: { backgroundColor: 'var(--mantine-color-body)' } }}>
+      <AppShell
+        header={{ height: 80 }}
+        styles={{ main: { backgroundColor: "var(--mantine-color-body)" } }}
+      >
         <AppShellHeader
-          style={{ borderBottom: '1px solid var(--mantine-color-border)', pointerEvents: 'auto' }}
+          style={{
+            borderBottom: "1px solid var(--mantine-color-border)",
+            pointerEvents: "auto",
+          }}
           bg="var(--mantine-color-body)"
           zIndex={1000}
           p={0}
@@ -228,7 +211,11 @@ export default function App() {
             <Box
               h={42}
               px="md"
-              style={{ borderBottom: '1px solid var(--mantine-color-border)', display: 'flex', alignItems: 'center' }}
+              style={{
+                borderBottom: "1px solid var(--mantine-color-border)",
+                display: "flex",
+                alignItems: "center",
+              }}
             >
               <Group
                 justify="space-between"
@@ -237,26 +224,17 @@ export default function App() {
                 px={0}
                 gap={6}
                 wrap="nowrap"
-                style={{ width: '100%' }}
+                style={{ width: "100%" }}
               >
                 <PatientBanner encounterData={encounterData} />
-                <HeaderSearchBar
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  popoverOpened={popoverOpened}
-                  setPopoverOpened={setPopoverOpened}
-                  cachedList={cachedList}
-                  triggerSearch={triggerSearch}
-                  handleForceRefresh={handleForceRefresh}
-                  handlePasteAndLoad={handlePasteAndLoad}
-                  isLoading={isLoading}
-                  isFetching={isFetching}
-                  setShowSettings={setShowSettings}
-                  primaryColor={primaryColor}
-                />
+                <HeaderSearchBar />
               </Group>
             </Box>
-            <Box h={38} px="md" style={{ display: 'flex', alignItems: 'center' }}>
+            <Box
+              h={38}
+              px="md"
+              style={{ display: "flex", alignItems: "center" }}
+            >
               <NavigationTabs encounterData={encounterData} />
             </Box>
           </Flex>
@@ -265,17 +243,21 @@ export default function App() {
         <AppShellMain
           h="calc(100dvh - 80px)"
           display="flex"
-          style={{ overflow: 'hidden', flexDirection: 'column', position: 'relative' }}
+          style={{
+            overflow: "hidden",
+            flexDirection: "column",
+            position: "relative",
+          }}
         >
           {/* Logs Tab View - Lazy Loaded and Shown only when activeTab === 'logs' */}
           <Box
             p="md"
             style={{
               flex: 1,
-              overflow: 'hidden',
-              display: activeTab === 'logs' ? 'flex' : 'none',
-              flexDirection: 'column',
-              height: '100%'
+              overflow: "hidden",
+              display: activeTab === "logs" ? "flex" : "none",
+              flexDirection: "column",
+              height: "100%",
             }}
           >
             <Suspense
@@ -292,7 +274,7 @@ export default function App() {
           </Box>
 
           {/* Empty State when no encounter loaded and not on logs tab */}
-          {!encounterData && activeTab !== 'logs' ? (
+          {!encounterData && activeTab !== "logs" ? (
             <Center flex={1} h="100%">
               <Stack align="center" gap="md">
                 <Database size={36} color="gray" style={{ opacity: 0.3 }} />
@@ -309,9 +291,9 @@ export default function App() {
                   p="md"
                   style={{
                     flex: 1,
-                    overflowY: 'auto',
-                    display: activeTab === 'activities' ? 'block' : 'none',
-                    height: '100%'
+                    overflowY: "auto",
+                    display: activeTab === "activities" ? "block" : "none",
+                    height: "100%",
                   }}
                 >
                   <Stack gap="md">
@@ -325,7 +307,9 @@ export default function App() {
                       resubmissionReasons={encounterData.resubmissionReasons}
                       claimHistory={encounterData.remittanceHistory}
                     />
-                    <ClaimHistoryTable claimHistory={encounterData.remittanceHistory} />
+                    <ClaimHistoryTable
+                      claimHistory={encounterData.remittanceHistory}
+                    />
                   </Stack>
                 </Box>
               )}
@@ -338,30 +322,32 @@ export default function App() {
                   gap="md"
                   p="md"
                   align="stretch"
-                  direction={{ base: 'column', md: 'row' }}
+                  direction={{ base: "column", md: "row" }}
                   style={{
-                    boxSizing: 'border-box',
-                    display: activeTab === 'overview' ? 'flex' : 'none'
+                    boxSizing: "border-box",
+                    display: activeTab === "overview" ? "flex" : "none",
                   }}
                 >
                   <Box
-                    w={{ base: '100%', md: '50%' }}
-                    h={{ base: '50%', md: '100%' }}
+                    w={{ base: "100%", md: "50%" }}
+                    h={{ base: "50%", md: "100%" }}
                     display="flex"
-                    style={{ flexDirection: 'column', overflow: 'hidden' }}
+                    style={{ flexDirection: "column", overflow: "hidden" }}
                   >
                     <ClinicalSummary
                       encounterData={encounterData}
-                      getSummaryPdfUrl={(row) => ehrService.getSummaryPdfUrl(row)}
+                      getSummaryPdfUrl={(row) =>
+                        ehrService.getSummaryPdfUrl(row)
+                      }
                       openPdfInNewTab={openPdfInNewTab}
                     />
                   </Box>
 
                   <Box
-                    w={{ base: '100%', md: '50%' }}
-                    h={{ base: '50%', md: '100%' }}
+                    w={{ base: "100%", md: "50%" }}
+                    h={{ base: "50%", md: "100%" }}
                     display="flex"
-                    style={{ flexDirection: 'column', overflow: 'hidden' }}
+                    style={{ flexDirection: "column", overflow: "hidden" }}
                   >
                     <ScrollArea h="100%" type="auto">
                       <Stack gap="md" pb="xs">
@@ -388,5 +374,5 @@ export default function App() {
 
       <SettingsModal />
     </>
-  )
+  );
 }

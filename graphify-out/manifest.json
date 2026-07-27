@@ -1,0 +1,187 @@
+{
+  "package.json": {
+    "mtime": 1785136380.5068932,
+    "ast_hash": "a243776b1deceb66a160568b34197002",
+    "semantic_hash": "a243776b1deceb66a160568b34197002"
+  },
+  "src/App.tsx": {
+    "mtime": 1785138156.7292318,
+    "ast_hash": "f58b036fe70db8bd7ac76d8fee3944c5",
+    "semantic_hash": "f58b036fe70db8bd7ac76d8fee3944c5"
+  },
+  "src/components/ActiveDiagnoses.tsx": {
+    "mtime": 1785138156.7400362,
+    "ast_hash": "a6f7bce65e2f7bb2ce25ce41a96da7a8",
+    "semantic_hash": "a6f7bce65e2f7bb2ce25ce41a96da7a8"
+  },
+  "src/components/ActivitiesTable.tsx": {
+    "mtime": 1785138156.7618716,
+    "ast_hash": "7448f901e7a0a2f2fbc102bd6b191023",
+    "semantic_hash": "7448f901e7a0a2f2fbc102bd6b191023"
+  },
+  "src/components/ClaimHistoryTable.tsx": {
+    "mtime": 1785138156.7790172,
+    "ast_hash": "c7b9379eafcaa9dff799c7a157876aae",
+    "semantic_hash": "c7b9379eafcaa9dff799c7a157876aae"
+  },
+  "src/components/ClinicalSummary.tsx": {
+    "mtime": 1785138156.79596,
+    "ast_hash": "1c40bc5fd87451cf210a1303df8070af",
+    "semantic_hash": "1c40bc5fd87451cf210a1303df8070af"
+  },
+  "src/components/ErrorBoundary.tsx": {
+    "mtime": 1785138156.8088496,
+    "ast_hash": "55193b278aa1a913ea1e3e5a1d2b5479",
+    "semantic_hash": "55193b278aa1a913ea1e3e5a1d2b5479"
+  },
+  "src/components/HeaderSearchBar.tsx": {
+    "mtime": 1785138156.8129761,
+    "ast_hash": "254887678a812bfb2f5e8605ed2d2730",
+    "semantic_hash": "254887678a812bfb2f5e8605ed2d2730"
+  },
+  "src/components/LabResults.tsx": {
+    "mtime": 1785138156.818033,
+    "ast_hash": "032559ddb4447d90ca8e737ce7b5f63d",
+    "semantic_hash": "032559ddb4447d90ca8e737ce7b5f63d"
+  },
+  "src/components/LogsView.tsx": {
+    "mtime": 1785138156.8284402,
+    "ast_hash": "7f5aba56416f8e4ebd13ec93b24adcef",
+    "semantic_hash": "7f5aba56416f8e4ebd13ec93b24adcef"
+  },
+  "src/components/NavigationTabs.tsx": {
+    "mtime": 1785138156.835605,
+    "ast_hash": "2ad8b7ed663389bdbd9bc86b5d2075aa",
+    "semantic_hash": "2ad8b7ed663389bdbd9bc86b5d2075aa"
+  },
+  "src/components/PatientBanner.tsx": {
+    "mtime": 1785138156.8449647,
+    "ast_hash": "f9709d9957043a62a77f4f591cfd84c4",
+    "semantic_hash": "f9709d9957043a62a77f4f591cfd84c4"
+  },
+  "src/components/RemarksAndResubmissionsCard.tsx": {
+    "mtime": 1785138156.8527818,
+    "ast_hash": "aabef4cb0edb3089bc905a4eac2c47f8",
+    "semantic_hash": "aabef4cb0edb3089bc905a4eac2c47f8"
+  },
+  "src/components/SettingsModal.tsx": {
+    "mtime": 1785138156.8625314,
+    "ast_hash": "4f9f5e57ef637de4d6f11581db0b12d4",
+    "semantic_hash": "4f9f5e57ef637de4d6f11581db0b12d4"
+  },
+  "src/components/VisitsTimeline.tsx": {
+    "mtime": 1785138156.869092,
+    "ast_hash": "44fe8089fd2dd56d4aedea7a1f7cd705",
+    "semantic_hash": "44fe8089fd2dd56d4aedea7a1f7cd705"
+  },
+  "src/components/common/AppCard.tsx": {
+    "mtime": 1785138156.7990017,
+    "ast_hash": "9a1736737ee89d60f07295fa2cd0db4a",
+    "semantic_hash": "9a1736737ee89d60f07295fa2cd0db4a"
+  },
+  "src/components/common/DataTableCard.tsx": {
+    "mtime": 1785138156.8033693,
+    "ast_hash": "da8ae09ce33bba06ba85e16d477c8bb9",
+    "semantic_hash": "da8ae09ce33bba06ba85e16d477c8bb9"
+  },
+  "src/config.ts": {
+    "mtime": 1785138156.871885,
+    "ast_hash": "5bed41a2225cabde19541c0894f72a9a",
+    "semantic_hash": "5bed41a2225cabde19541c0894f72a9a"
+  },
+  "src/hooks/useDateFilteredData.ts": {
+    "mtime": 1785138156.8769455,
+    "ast_hash": "007e247f0e8cd106f2a9282a4683b8ab",
+    "semantic_hash": "007e247f0e8cd106f2a9282a4683b8ab"
+  },
+  "src/main.tsx": {
+    "mtime": 1785138156.8802955,
+    "ast_hash": "bb3d6453fa0a5f8737e2efd63395098c",
+    "semantic_hash": "bb3d6453fa0a5f8737e2efd63395098c"
+  },
+  "src/services/BrowserDbService.ts": {
+    "mtime": 1785138156.887704,
+    "ast_hash": "1f8282e42122f4c183cdd76bc39ed9f7",
+    "semantic_hash": "1f8282e42122f4c183cdd76bc39ed9f7"
+  },
+  "src/services/EhrService.ts": {
+    "mtime": 1785138156.9080868,
+    "ast_hash": "9b392d8c0c4aac500183b11059d1fbbd",
+    "semantic_hash": "9b392d8c0c4aac500183b11059d1fbbd"
+  },
+  "src/services/LogDbService.ts": {
+    "mtime": 1785138156.9176188,
+    "ast_hash": "32eae11dd2bbeeb9b5f4d17c1a469a91",
+    "semantic_hash": "32eae11dd2bbeeb9b5f4d17c1a469a91"
+  },
+  "src/services/LoggerService.ts": {
+    "mtime": 1785138156.9257622,
+    "ast_hash": "35c780ab9ab5a7261427145718624fc2",
+    "semantic_hash": "35c780ab9ab5a7261427145718624fc2"
+  },
+  "src/store/useAppStore.ts": {
+    "mtime": 1785138156.9308372,
+    "ast_hash": "e77b41ae3b918da353d8c86150664d43",
+    "semantic_hash": "e77b41ae3b918da353d8c86150664d43"
+  },
+  "src/theme/index.ts": {
+    "mtime": 1785138156.9342937,
+    "ast_hash": "ba2081a9a83321b3f5c3c47fbcd874b2",
+    "semantic_hash": "ba2081a9a83321b3f5c3c47fbcd874b2"
+  },
+  "src/theme/themeStore.ts": {
+    "mtime": 1785138156.9374347,
+    "ast_hash": "9f777caa1553e6044a3403901e9555af",
+    "semantic_hash": "9f777caa1553e6044a3403901e9555af"
+  },
+  "src/types/claimHistory.ts": {
+    "mtime": 1785138156.9407573,
+    "ast_hash": "fd639c6d8d87517232db25b9999c1095",
+    "semantic_hash": "fd639c6d8d87517232db25b9999c1095"
+  },
+  "src/utils/dateUtils.ts": {
+    "mtime": 1785138156.9436493,
+    "ast_hash": "353d75292b007c36c02c21d7abf7cefb",
+    "semantic_hash": "353d75292b007c36c02c21d7abf7cefb"
+  },
+  "src/utils/formatters.ts": {
+    "mtime": 1785138156.9480827,
+    "ast_hash": "eb5832ce7874a0723a8579cf61252e0f",
+    "semantic_hash": "eb5832ce7874a0723a8579cf61252e0f"
+  },
+  "src/utils/processClaimHistory.ts": {
+    "mtime": 1785138156.9552252,
+    "ast_hash": "c0dec30037481acb0dd4eaaa0b49317b",
+    "semantic_hash": "c0dec30037481acb0dd4eaaa0b49317b"
+  },
+  "src/utils/rcmHelpers.ts": {
+    "mtime": 1785138156.958019,
+    "ast_hash": "d3b0d32d115b336cf0bf501208e23182",
+    "semantic_hash": "d3b0d32d115b336cf0bf501208e23182"
+  },
+  "src/utils/toast.ts": {
+    "mtime": 1785138156.9606845,
+    "ast_hash": "9383f1a47ae17a4805eb16469bcfc677",
+    "semantic_hash": "9383f1a47ae17a4805eb16469bcfc677"
+  },
+  "src/vite-env.d.ts": {
+    "mtime": 1785138156.9622953,
+    "ast_hash": "08f0f66a482a10ac7a28fd02e1f68267",
+    "semantic_hash": "08f0f66a482a10ac7a28fd02e1f68267"
+  },
+  "tsconfig.json": {
+    "mtime": 1785135437.518183,
+    "ast_hash": "1b2057107d94a62334c34603ac1f9b4d",
+    "semantic_hash": "1b2057107d94a62334c34603ac1f9b4d"
+  },
+  "tsconfig.node.json": {
+    "mtime": 1785135437.518232,
+    "ast_hash": "c268d4b874fc483cd31925985f42f306",
+    "semantic_hash": "c268d4b874fc483cd31925985f42f306"
+  },
+  "vite.config.ts": {
+    "mtime": 1785136381.1006021,
+    "ast_hash": "956e65744597582baf37c2397e6c20f9",
+    "semantic_hash": "956e65744597582baf37c2397e6c20f9"
+  }
+}

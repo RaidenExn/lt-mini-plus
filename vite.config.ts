@@ -5,7 +5,6 @@ import pkg from './package.json'
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
-  base: '/lt-mini/',
   server: {
     port: 5174,
     strictPort: true

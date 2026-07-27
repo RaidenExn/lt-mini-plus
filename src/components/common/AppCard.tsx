@@ -1,9 +1,9 @@
-import React from 'react'
-import { Card, CardProps } from '@mantine/core'
-import { useThemeStore } from '../../theme'
+import React from "react";
+import { Card, CardProps } from "@mantine/core";
+import { useThemeStore } from "../../theme";
 
 export interface AppCardProps extends CardProps {
-  children: React.ReactNode
+  children: React.ReactNode;
 }
 
 /**
@@ -11,8 +11,14 @@ export interface AppCardProps extends CardProps {
  * background panel color, radius, and elevation across the entire application.
  * Height automatically expands dynamically based on inner content height.
  */
-export const AppCard: React.FC<AppCardProps> = ({ children, style, p = 'md', radius, ...props }) => {
-  const themeRadius = useThemeStore((state) => state.radius)
+export const AppCard: React.FC<AppCardProps> = ({
+  children,
+  style,
+  p = "md",
+  radius,
+  ...props
+}) => {
+  const themeRadius = useThemeStore((state) => state.radius);
 
   return (
     <Card
@@ -20,17 +26,17 @@ export const AppCard: React.FC<AppCardProps> = ({ children, style, p = 'md', rad
       radius={radius ?? themeRadius}
       p={p}
       style={{
-        backgroundColor: 'var(--panel, var(--mantine-color-body))',
-        display: 'flex',
-        flexDirection: 'column',
-        boxSizing: 'border-box',
-        width: '100%',
-        transition: 'all 0.15s ease',
-        ...style
+        backgroundColor: "var(--panel, var(--mantine-color-body))",
+        display: "flex",
+        flexDirection: "column",
+        boxSizing: "border-box",
+        width: "100%",
+        transition: "all 0.15s ease",
+        ...style,
       }}
       {...props}
     >
       {children}
     </Card>
-  )
-}
+  );
+};

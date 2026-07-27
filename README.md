@@ -1,34 +1,31 @@
-# lt-mini 🏥
+# lt-mini-plus
 
-A highly optimized, high-performance, single-page application built on top of React 19, TypeScript, and Mantine v9 CSS designed to instantly query, decrypt, and cache clinical summaries and nursing logs from the EHR system.
+A single-page application for querying, caching, and reviewing clinical summaries and nursing logs from the EHR system.
 
-## ⚡️ Key Features
+## Key Features
 
-- **Dynamic Encounters Autocomplete**: Search field with integrated Popover showing recently loaded/cached records dynamically from browser client storage.
-- **Embedded Clinical Summary Rendering**: Sanitizes and formats legacy EHR clinical summaries on-the-fly, ensuring appropriate subsection wrapping and zero horizontal layout merging.
-- **Ultra-Lightweight & Modular**: High split code-base keeping individual component sizes minimal (<300 lines) with pure Mantine styling tokens (zero raw external CSS files!).
-- **Unified Cache Control Panel**: Dashboard modal to inspect, query, remove, and manage client-side compressed IndexedDB storage cache.
-- **Pure Bun Environment**: Built and deployed entirely using the Bun runtime, providing sub-second transpilation and deployment routines.
+- **Dynamic Encounters Autocomplete**: Search field with Popover showing recently cached records.
+- **Embedded Clinical Summary Rendering**: Sanitizes and formats legacy EHR clinical summaries on-the-fly.
+- **Unified Cache Control Panel**: Dashboard modal to inspect and manage client-side compressed IndexedDB storage.
+- **Pure Bun Environment**: Built and deployed entirely using Bun runtime.
 
 ---
 
-## 🛠️ Architecture Setup
+## Architecture Setup
 
-The client-side layout is split into highly isolated, specialized modules:
-- `src/App.tsx`: Main state controller coordinating actions and top-level responsive layout framework.
-- `src/components/NavigationTabs.tsx`: Top UI view tab selector and counter badges.
-- `src/components/VisitsTimeline.tsx`: Detailed patient visit history table with Self Pay highlighting and encounter badges.
-- `src/components/ClaimHistoryTable.tsx`: Claim history ledger rendering file submission details and RA totals.
-- `src/components/ActivitiesTable.tsx`: Advanced RCM activities grid with status badges, denial codes, and prior auth derivation.
-- `src/components/ActiveDiagnoses.tsx`: Diagnoses table with ICD codes and principal diagnosis markers.
-- `src/components/RemarksAndResubmissionsCard.tsx`: Resubmissions and RA remarks timeline overview.
-- `src/components/LabResults.tsx`: Lab & radiology result reports table.
-- `src/components/ClinicalSummary.tsx`: Parses raw legacy EHR HTML templates on-the-fly and applies theme-adaptive rules.
-- `src/components/BulkExtractionPanel.tsx`: Medical Necessity & Repeat Tracker batch extraction workspace.
-- `src/components/LogsView.tsx`: Real-time backend system trace log stream viewer.
-- `src/components/SettingsModal.tsx`: Visual database cache dashboard managing local IndexedDB compressions.
-- `src/services/BrowserDbService.ts`: IndexedDB gateway executing compression (Gzip) and search index caching.
-- `src/services/EhrService.ts`: Direct client connector querying secure EHR server gateways with tiered search pipeline.
+- `src/App.tsx`: Main state controller coordinating actions and top-level layout.
+- `src/components/NavigationTabs.tsx`: Tab selector and status badges.
+- `src/components/VisitsTimeline.tsx`: Patient visit history table.
+- `src/components/ClaimHistoryTable.tsx`: Claim history ledger with RA totals.
+- `src/components/ActivitiesTable.tsx`: RCM activities grid with status badges and denial codes.
+- `src/components/ActiveDiagnoses.tsx`: ICD-10 diagnoses table.
+- `src/components/RemarksAndResubmissionsCard.tsx`: Resubmissions and RA remarks timeline.
+- `src/components/LabResults.tsx`: Lab & radiology reports table.
+- `src/components/ClinicalSummary.tsx`: Parses legacy EHR HTML summaries.
+- `src/components/LogsView.tsx`: System log stream viewer.
+- `src/components/SettingsModal.tsx`: Cache dashboard and appearance settings.
+- `src/services/BrowserDbService.ts`: IndexedDB gateway with Gzip compression.
+- `src/services/EhrService.ts`: EHR server API connector.
 
 ---
 

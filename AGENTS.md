@@ -1,6 +1,6 @@
 # 🤖 AGENTS.md — Coding Guidelines for AI Agents
 
-Welcome, AI Agent. This document is the authoritative rulebook for contributing to **lt-mini** (`mini-pages-app`). Follow these rules unless the user explicitly instructs otherwise.
+Welcome, AI Agent. This document is the authoritative rulebook for contributing to **lt-mini-plus**. Follow these rules unless the user explicitly instructs otherwise.
 
 ---
 
@@ -8,7 +8,8 @@ Welcome, AI Agent. This document is the authoritative rulebook for contributing 
 
 ```mermaid
 graph TD
-  App[src/App.tsx - Main Shell] --> Header[Patient Header & Search Banner]
+  App[src/App.tsx - Main Shell] --> Header[PatientBanner]
+  App --> Search[HeaderSearchBar]
   App --> Nav[src/components/NavigationTabs.tsx]
   App --> Visits[src/components/VisitsTimeline.tsx]
   App --> Claims[src/components/ClaimHistoryTable.tsx]
@@ -17,16 +18,14 @@ graph TD
   App --> Remarks[src/components/RemarksAndResubmissionsCard.tsx]
   App --> Labs[src/components/LabResults.tsx]
   App --> Summary[src/components/ClinicalSummary.tsx]
-  App --> Extraction[src/components/BulkExtractionPanel.tsx]
   App --> Logs[src/components/LogsView.tsx]
   App --> Settings[src/components/SettingsModal.tsx]
-
-  App --> Queries[src/hooks/usePortalQueries.ts]
-  App --> State[src/hooks/usePortalState.ts]
-  App --> Sync[src/hooks/useEncounterSync.ts]
+  App --> Store[src/store/useAppStore.ts]
 
   App --> DB[src/services/BrowserDbService.ts]
   App --> EHR[src/services/EhrService.ts]
+  App --> Logger[src/services/LoggerService.ts]
+  App --> Theme[src/theme.ts]
 ```
 
 Keep this diagram synchronized with the actual codebase.

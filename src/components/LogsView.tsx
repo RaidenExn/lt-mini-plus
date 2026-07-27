@@ -1,193 +1,211 @@
-import { useState, useEffect, useRef } from 'react'
-import { Box, Text, Group, Button, Center, Stack, Tooltip, useComputedColorScheme } from '@mantine/core'
-import { AppCard } from './common/AppCard'
-import { ArrowDown, Terminal, Activity, Download, Trash2 } from 'lucide-react'
-import { loggerService, LogEntry, LogCategory } from '../services/LoggerService'
-import { showToast } from '../utils/toast'
+import { useState, useEffect, useRef } from "react";
+import {
+  Box,
+  Text,
+  Group,
+  Button,
+  Center,
+  Stack,
+  Tooltip,
+  useComputedColorScheme,
+} from "@mantine/core";
+import { AppCard } from "./common/AppCard";
+import { ArrowDown, Terminal, Activity, Download, Trash2 } from "lucide-react";
+import {
+  loggerService,
+  LogEntry,
+  LogCategory,
+} from "../services/LoggerService";
+import { showToast } from "../utils/toast";
 
 export function LogsView() {
-  const computedColorScheme = useComputedColorScheme('dark')
-  const isDark = computedColorScheme === 'dark'
-  const [logs, setLogs] = useState<LogEntry[]>([])
-  const [storageBytes, setStorageBytes] = useState(0)
-  const [isAtBottom, setIsAtBottom] = useState(true)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const computedColorScheme = useComputedColorScheme("dark");
+  const isDark = computedColorScheme === "dark";
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [storageBytes, setStorageBytes] = useState(0);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const updateStorage = async () => {
-    const bytes = await loggerService.getStorageBytes()
-    setStorageBytes(bytes)
-  }
+    const bytes = await loggerService.getStorageBytes();
+    setStorageBytes(bytes);
+  };
 
   useEffect(() => {
-    updateStorage()
+    updateStorage();
     return loggerService.subscribe((updated) => {
-      setLogs([...updated].reverse())
-      updateStorage()
-    })
-  }, [])
+      setLogs([...updated].reverse());
+      updateStorage();
+    });
+  }, []);
 
   const handleScroll = () => {
-    if (!containerRef.current) return
-    const { scrollTop, scrollHeight, clientHeight } = containerRef.current
-    setIsAtBottom(scrollHeight - scrollTop - clientHeight < 25)
-  }
+    if (!containerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+    setIsAtBottom(scrollHeight - scrollTop - clientHeight < 25);
+  };
 
   const scrollToBottom = () => {
     if (containerRef.current) {
-      containerRef.current.scrollTo({ top: containerRef.current.scrollHeight, behavior: 'smooth' })
-      setIsAtBottom(true)
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+      setIsAtBottom(true);
     }
-  }
+  };
 
   useEffect(() => {
     if (isAtBottom && containerRef.current) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
-  }, [logs, isAtBottom])
+  }, [logs, isAtBottom]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
-      e.preventDefault()
-      e.stopPropagation()
-      const sel = window.getSelection()
-      const range = document.createRange()
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      e.stopPropagation();
+      const sel = window.getSelection();
+      const range = document.createRange();
       if (containerRef.current && sel) {
-        range.selectNodeContents(containerRef.current)
-        sel.removeAllRanges()
-        sel.addRange(range)
+        range.selectNodeContents(containerRef.current);
+        sel.removeAllRanges();
+        sel.addRange(range);
       }
     }
-  }
+  };
 
   const handleClearLogs = async () => {
-    await loggerService.clear()
-    setStorageBytes(0)
+    await loggerService.clear();
+    setStorageBytes(0);
     showToast({
-      title: 'Logs Cleared',
-      message: 'All system logs have been purged from memory and storage.',
-      tone: 'ok'
-    })
-  }
+      title: "Logs Cleared",
+      message: "All system logs have been purged from memory and storage.",
+      tone: "ok",
+    });
+  };
 
   const handleExportLogs = () => {
     if (logs.length === 0) {
       showToast({
-        title: 'Export Skipped',
-        message: 'No log entries available to export.',
-        tone: 'warning'
-      })
-      return
+        title: "Export Skipped",
+        message: "No log entries available to export.",
+        tone: "warning",
+      });
+      return;
     }
-    loggerService.exportLogs()
+    loggerService.exportLogs();
     showToast({
-      title: 'Logs Exported',
+      title: "Logs Exported",
       message: `Downloaded .log file containing ${logs.length} system entries.`,
-      tone: 'ok'
-    })
-  }
+      tone: "ok",
+    });
+  };
 
   const getCategoryColor = (cat: LogCategory) => {
     switch (cat) {
-      case 'HTTP':
-        return isDark ? 'teal.4' : 'teal.7'
-      case 'UI':
-        return isDark ? 'grape.4' : 'grape.7'
-      case 'DB':
-        return isDark ? 'cyan.4' : 'cyan.7'
-      case 'INFO':
-        return isDark ? 'blue.4' : 'blue.7'
-      case 'WARN':
-        return isDark ? 'yellow.4' : 'yellow.7'
-      case 'ERROR':
-        return isDark ? 'red.4' : 'red.7'
+      case "HTTP":
+        return isDark ? "teal.4" : "teal.7";
+      case "UI":
+        return isDark ? "grape.4" : "grape.7";
+      case "DB":
+        return isDark ? "cyan.4" : "cyan.7";
+      case "INFO":
+        return isDark ? "blue.4" : "blue.7";
+      case "WARN":
+        return isDark ? "yellow.4" : "yellow.7";
+      case "ERROR":
+        return isDark ? "red.4" : "red.7";
       default:
-        return 'dimmed'
+        return "dimmed";
     }
-  }
+  };
 
   const formatLogDetails = (details?: string) => {
-    if (!details) return null
+    if (!details) return null;
     try {
-      const parsed = JSON.parse(details)
+      const parsed = JSON.parse(details);
       return (
         <Text
           component="div"
           fz="10px"
-          c={isDark ? 'gray.5' : 'dark.3'}
+          c={isDark ? "gray.5" : "dark.3"}
           pl="xs"
           mt={2}
           style={{
-            borderLeft: `2px solid ${isDark ? '#373a40' : '#dee2e6'}`,
-            fontFamily: 'monospace',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-all'
+            borderLeft: `2px solid ${isDark ? "#373a40" : "#dee2e6"}`,
+            fontFamily: "monospace",
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-all",
           }}
         >
           {JSON.stringify(parsed, null, 2)}
         </Text>
-      )
+      );
     } catch {
       return (
         <Text component="span" c="dimmed" fz="10.5px">
-          {' '}
+          {" "}
           ({details})
         </Text>
-      )
+      );
     }
-  }
+  };
 
   const renderMessage = (message: string) => {
-    const rawIdx = message.indexOf('RAW DATA: {')
+    const rawIdx = message.indexOf("RAW DATA: {");
     if (rawIdx !== -1) {
-      const prefix = message.substring(0, rawIdx + 10)
-      const jsonStr = message.substring(rawIdx + 10)
+      const prefix = message.substring(0, rawIdx + 10);
+      const jsonStr = message.substring(rawIdx + 10);
       try {
-        const parsed = JSON.parse(jsonStr)
+        const parsed = JSON.parse(jsonStr);
         return (
           <>
-            <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
+            <Text component="span" c={isDark ? "gray.2" : "dark.9"} fz="xs">
               {prefix}
             </Text>
             <Text
               component="div"
               fz="10px"
-              c={isDark ? 'cyan.3' : 'cyan.8'}
+              c={isDark ? "cyan.3" : "cyan.8"}
               pl="sm"
               mt={2}
               style={{
-                borderLeft: `2px solid ${isDark ? '#22b8cf' : '#1098ad'}`,
-                fontFamily: 'monospace',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-all',
-                backgroundColor: isDark ? 'rgba(34, 184, 207, 0.05)' : 'rgba(16, 152, 173, 0.05)',
-                padding: '4px 8px',
-                borderRadius: '3px'
+                borderLeft: `2px solid ${isDark ? "#22b8cf" : "#1098ad"}`,
+                fontFamily: "monospace",
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-all",
+                backgroundColor: isDark
+                  ? "rgba(34, 184, 207, 0.05)"
+                  : "rgba(16, 152, 173, 0.05)",
+                padding: "4px 8px",
+                borderRadius: "3px",
               }}
             >
               {JSON.stringify(parsed, null, 2)}
             </Text>
           </>
-        )
+        );
       } catch {
         /* ignore parse error */
       }
     }
 
     return (
-      <Text component="span" c={isDark ? 'gray.2' : 'dark.9'} fz="xs">
+      <Text component="span" c={isDark ? "gray.2" : "dark.9"} fz="xs">
         {message}
       </Text>
-    )
-  }
+    );
+  };
 
   return (
     <AppCard
       p={0}
       style={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden'
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
       }}
     >
       {/* Header bar with App Running indicator and right-aligned Clear/Export buttons */}
@@ -198,7 +216,7 @@ export function LogsView() {
         px="md"
         pt="md"
         pb="xs"
-        style={{ borderBottom: '1px solid var(--mantine-color-border)' }}
+        style={{ borderBottom: "1px solid var(--mantine-color-border)" }}
       >
         <Group gap="xs" wrap="nowrap">
           <Activity size={14} color="orange" />
@@ -262,13 +280,13 @@ export function LogsView() {
         pt="xs"
         ff="monospace"
         fz="xs"
-        c={isDark ? 'gray.3' : 'dark.8'}
+        c={isDark ? "gray.3" : "dark.8"}
         style={{
           flex: 1,
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          outline: 'none',
-          userSelect: 'text'
+          overflowY: "auto",
+          overflowX: "hidden",
+          outline: "none",
+          userSelect: "text",
         }}
       >
         {logs.length === 0 ? (
@@ -285,18 +303,23 @@ export function LogsView() {
             <div
               key={log.id}
               style={{
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                padding: '3px 0',
-                lineHeight: 1.45
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                padding: "3px 0",
+                lineHeight: 1.45,
               }}
             >
               <Text component="span" c="dimmed" fz="10.5px">
                 [{log.timestamp}]
-              </Text>{' '}
-              <Text component="span" c={getCategoryColor(log.category)} fw={700} fz="10.5px">
+              </Text>{" "}
+              <Text
+                component="span"
+                c={getCategoryColor(log.category)}
+                fw={700}
+                fz="10.5px"
+              >
                 [{log.category}]
-              </Text>{' '}
+              </Text>{" "}
               {renderMessage(log.message)}
               {formatLogDetails(log.details)}
             </div>
@@ -314,18 +337,18 @@ export function LogsView() {
           onClick={scrollToBottom}
           leftSection={<ArrowDown size={12} />}
           style={{
-            position: 'absolute',
-            bottom: '12px',
-            left: '50%',
-            transform: 'translateX(-50%)',
+            position: "absolute",
+            bottom: "12px",
+            left: "50%",
+            transform: "translateX(-50%)",
             zIndex: 10,
-            fontSize: '10.5px',
-            fontWeight: 700
+            fontSize: "10.5px",
+            fontWeight: 700,
           }}
         >
           Resume Auto-Scroll
         </Button>
       )}
     </AppCard>
-  )
+  );
 }
